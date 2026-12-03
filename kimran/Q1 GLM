@@ -1,0 +1,53 @@
+# Q1: How do venue and opponent strength affect goals Ashford score and concede?
+library(MASS)
+m <- read.csv("ashford_matches.csv")
+m$home_away <- factor(m$home_away, levels = c("Away", "Home"))
+
+# 1 Explore
+tapply(m$goals_scored,   m$home_away, mean)
+tapply(m$goals_conceded, m$home_away, mean)
+c(mean = mean(m$goals_scored),   var = var(m$goals_scored))
+c(mean = mean(m$goals_conceded), var = var(m$goals_conceded))
+m$third <- cut(m$opponent_rank, c(0, 8, 16, 24), labels = c("Top 8", "Middle 8", "Bottom 8"))
+aggregate(cbind(goals_scored, goals_conceded) ~ third, data = m, FUN = mean)
+
+# 2 Stack scored and conceded into one data set (two rows per match)
+s <- rbind(data.frame(match = 1:46, goals = m$goals_scored,   type = "Scored",   m[, c("home_away", "opponent_rank")]),
+           data.frame(match = 1:46, goals = m$goals_conceded, type = "Conceded", m[, c("home_away", "opponent_rank")]))
+s$type <- factor(s$type, levels = c("Scored", "Conceded"))
+
+# 3 Model selection
+q1.full <- glm(goals ~ type * home_away * opponent_rank, family = poisson, data = s)
+drop1(q1.full, test = "Chisq")                                   # three-way interaction
+q1.glm  <- glm(goals ~ type * (home_away + opponent_rank), family = poisson, data = s)
+anova(q1.glm, q1.full, test = "Chisq")
+drop1(q1.glm, test = "Chisq")                                    # each two-way interaction
+summary(q1.glm)
+
+# 4 Rate ratios for scored and conceded, with profile-likelihood CIs
+# Refit with Conceded as baseline to read off its effects directly
+s$type2 <- relevel(s$type, ref = "Conceded")
+q1.con  <- glm(goals ~ type2 * (home_away + opponent_rank), family = poisson, data = s)
+exp(cbind(RR = coef(q1.glm), confint(q1.glm)))[c("home_awayHome", "opponent_rank"), ]   # scored
+exp(cbind(RR = coef(q1.con), confint(q1.con)))[c("home_awayHome", "opponent_rank"), ]   # conceded
+
+# 5 Goodness of fit and diagnostics
+pchisq(deviance(q1.glm), df.residual(q1.glm), lower.tail = FALSE)
+sum(residuals(q1.glm, type = "pearson")^2) / df.residual(q1.glm)   # dispersion
+range(fitted(q1.glm))
+rsd <- rstandard(q1.glm, type = "deviance")
+par(mfrow = c(1, 3))
+plot(fitted(q1.glm), rsd, xlab = "Fitted values", ylab = "Std deviance residual",
+     main = "Residuals vs fitted", pch = ifelse(s$type == "Scored", 19, 1)); abline(h = c(-2, 0, 2), lty = 2)
+qqnorm(rsd, main = "Normal Q-Q"); qqline(rsd)
+cd <- cooks.distance(q1.glm)
+plot(cd, type = "h", xlab = "Observation", ylab = "Cook's distance", main = "Cook's distance")
+abline(h = 4 / nrow(s), lty = 2)
+par(mfrow = c(1, 1))
+sort(cd, decreasing = TRUE)[1:3]
+hatvalues(q1.glm)[which.max(cd)]; 2 * length(coef(q1.glm)) / nrow(s)
+
+# 6 Sensitivity: refit without the 8-0 match (match 8, both rows)
+q1.no8 <- update(q1.glm, data = s[s$match != 8, ])
+drop1(q1.no8, test = "Chisq")
+summary(q1.no8)$coef
