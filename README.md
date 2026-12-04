@@ -20,6 +20,7 @@ This Github repository contains the code and data files for our project. We anal
 ### Main Questions
 1. How does home/away conditions and the strength of opponent affect the number of goals Ashford United score/concede (this ex
 2. What are the key factors affecting the player's risk of injury? Could this be explained by a link between position and training load?
+3. Does more/less minutes played affect rate of ...something?
 
 
 OC investigating - likelihood/rate of goals scored, what factors are most influential?
