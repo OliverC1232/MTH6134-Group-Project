@@ -1,0 +1,309 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=normalsize, labelfont=bf}
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=0.15em, topsep=0.3em}
+
+\lstset{basicstyle=\ttfamily\small, breaklines=true, frame=single,
+        commentstyle=\color{gray}, columns=fullflexible}
+
+
+\begin{document}
+\begin{center}
+  {\Large\bfseries Midland Premier League 2023/24: A Statistical Analysis for Ashford United FC\par}
+  \vspace{0.4em}
+  Group M \quad|\quad [Group names] \quad|\quad Nov. 2027
+\end{center}
+
+
+
+\section{Introduction}
+
+Ashford United FC has commissioned Meridian Analytics to analyse data from the
+2023/24 Midland Premier League season. The data is simulated. They consist of
+records for 620 players across the league's 24 clubs and the results of Ashford
+United's 46 league matches. Our aim is to identify and quantify relationships in
+these data that are useful to the club. We address three questions:
+\begin{enumerate}[label=\textbf{Q\arabic*.}, leftmargin=2.6em]
+  \item \textbf{...}
+
+  \item \textbf{...} 
+  
+  \item \textbf{...}
+  
+\end{enumerate}
+
+
+
+\section{Data and exploratory analysis}\label{sec:data}
+
+Table~\ref{tab:vars} lists the variables in the two datasets. Neither dataset
+contains missing values or duplicated records.
+
+\begin{table}[ht]
+\centering
+\caption{Variables in the players dataset (left; one row per player, 24--28
+players per club) and the matches dataset (right; one row per Ashford United
+match). Ranges are given in brackets.}
+\label{tab:vars}
+\begin{minipage}[t]{0.55\textwidth}
+\vspace{0pt}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textbf{Players} ($n = 620$)}\\
+\midrule
+\texttt{team}            & Club (24 clubs) \\
+\texttt{position}        & GK, DEF, MID or FWD \\
+\texttt{age}             & Age in years (17--36) \\
+\texttt{minutes\_played} & Minutes played (105--3960) \\
+\texttt{training\_load}  & Weekly intensity, 1 (low) to 5 \\
+\texttt{prev\_injuries}  & Injuries in previous 3 seasons (0--4) \\
+\texttt{bmi}             & Body mass index (19.0--27.9) \\
+\texttt{injured}         & Injured in season: 1 yes, 0 no \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.42\textwidth}
+\vspace{0pt}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textbf{Matches} ($n = 46$)}\\
+\midrule
+\texttt{home\_away}      & Home or Away \\
+\texttt{goals\_scored}   & By Ashford (0--8) \\
+\texttt{goals\_conceded} & By Ashford (0--3) \\
+\texttt{opponent\_rank}  & Final league position of opponent (1--24) \\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+\end{table}
+
+Ashford United played each of the other 23 clubs once at home and once away.
+Rank~9 is the only rank missing from the opponents, so Ashford finished ninth.
+Because every opponent appears once at each venue, the effects of venue and
+opponent strength can be estimated separately. In the players data, 16 players
+(12 of them goalkeepers) recorded the maximum of 3960 minutes, so
+\texttt{minutes\_played} is capped.
+
+\subsection{Ashford United's matches}
+Ashford United's results differed markedly by venue. At home they won 15, drew
+5 and lost 3 of 23 matches. Away they won 7, drew 6 and lost 10. A chi-squared
+test of independence gives $X^2 = 6.77$ on 2 degrees of freedom ($p = 0.034$),
+so at the 5\% level we reject the hypothesis that result and venue are
+unrelated. Ashford averaged 1.74 goals per match at home and 0.87 away. They
+conceded 0.57 per match at home and 1.09 away.
+
+Figure~\ref{fig:goals} shows that Ashford tended to score more and concede fewer
+goals against clubs lower in the table. The Spearman correlations with opponent
+rank are $0.29$ for goals scored and $-0.32$ for goals conceded. These are
+modest associations, since goals in a single match are highly variable. The
+fitted curves for the two venues have similar slopes, which suggests that the
+association with opponent strength does not depend on venue. We test this in
+Section~4.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig1_goals_vs_rank.pdf}
+\caption{Goals scored (left) and conceded (right) by Ashford United in each
+match, against the opponent's final league rank. Points are separated slightly
+in the vertical direction to show repeated values. The lines are Poisson
+regression curves fitted separately for each venue, shown as a visual guide.}
+\label{fig:goals}
+\end{figure}
+
+Both goal counts are small whole numbers, mostly 0 to 2, which suggests a
+Poisson model, in which the variance equals the mean. For goals conceded the
+variance (0.64) is slightly below the mean (0.83). For goals scored the
+variance (1.99) is well above the mean (1.30). This is almost entirely due to
+one match, an 8--0 home win against the bottom club. Without it, the variance
+(1.00) and mean (1.16) are close. A preliminary Poisson fit shows that this
+match has a large influence on the estimated effects, so Section~4 reports the
+analysis with and without it.
+
+\subsection{Player injuries}
+Of the 620 players, 115 (18.5\%) were injured during the season.
+Figure~\ref{fig:injury} shows how the proportion injured varies with four
+characteristics. It rises steadily with the number of previous injuries, from
+11\% of players with none to 43\% of those with four. It is about 26\% for
+training loads of 4 or 5, against 11--16\% for loads of 1 to 3. It is 34\% for
+players over 29, against about 14\% for those aged 25 or under. Chi-squared
+tests for a linear trend in proportions give strong evidence of an increasing
+trend for each of these variables ($X^2 = 35.1$, $11.4$ and $13.3$ on 1 degree
+of freedom; all $p < 0.001$). Goalkeepers have the highest proportion (27\%),
+but there are only 62 of them, and a chi-squared test gives no evidence of an
+association between position and injury ($X^2 = 4.38$ on 3 degrees of freedom,
+$p = 0.22$). Injured and uninjured players had similar minutes played and BMI.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig2_injury_rates.pdf}
+\caption{Proportion of players injured during the season by previous injuries,
+training load, age group and position, with 95\% confidence intervals.
+%%%
+The number above each interval is the group size. The dashed line is the overall
+proportion (18.5\%).}
+\label{fig:injury}
+\end{figure}
+
+The explanatory variables are close to uncorrelated: the largest correlation is
+0.21, between training load and minutes played. Collinearity is therefore not
+a concern when these variables are modelled together. Injury proportions vary
+across clubs from 8\% to 44\%, with Ashford at 16\%. A chi-squared test gives
+little evidence of a difference between clubs ($X^2 = 25.8$ on 23 degrees of
+freedom). Players at the same club may still
+share unmeasured conditions, such as facilities and medical staff, so in Q1 we
+check whether a club effect changes the conclusions.
+
+\section{Q1: Factors affecting injury risk}\label{sec:q1}
+
+\textbf{Model and selection.} As \texttt{injured} is binary we fit a binomial
+GLM with logit link, so $\exp(\beta)$ is an odds ratio. Backward elimination
+from all six player variables removed position, minutes played and BMI
+($\Delta D = 3.05$ on 5 df, $p = 0.69$). Of the two-way interactions among
+the remaining variables, only age $\times$ training load was significant
+($\Delta D = 15.06$, 1 df, $p < 0.001$; others $p = 0.07$ and $0.83$). It
+lowers AIC from 547.3 to 535.3, and its main effects are kept by hierarchy:
+\[
+\operatorname{logit}(\pi_i) = \beta_0 + \beta_1\,\mathrm{age}_i
+ + \beta_2\,\mathrm{load}_i + \beta_3\,\mathrm{age}_i\,\mathrm{load}_i
+ + \beta_4\,\mathrm{prev}_i .
+\]
+Adding position, and then position $\times$ load, did not improve this model
+($p = 0.47$, $p = 0.78$). Mean load varies little by position (3.10 to 3.42),
+and a log-linear model of the position $\times$ load table shows no trend
+($p = 0.15$).
+
+\textbf{Results.} Each previous injury multiplies the odds of injury by 1.69
+(95\% CI 1.41 to 2.03). The effect of training load depends on age
+(Table~\ref{tab:q1}). There is no evidence that load raises risk at age 20,
+but from about 30 each extra load point at least doubles the odds. For a
+30-year-old with one previous injury, the estimated risk rises from 0.21 at
+load 3 to 0.55 at load 5. Few players are at the extremes (20 on load 1,
+56 over 30), so estimates there are less precise.
+
+\begin{table}[ht]
+\centering
+\caption{Odds ratio for one extra point of training load, by age (Wald 95\% CI).}
+\label{tab:q1}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Age & 20 & 25 & 30 & 35 \\
+\midrule
+Odds ratio & 0.71 & 1.24 & 2.17 & 3.78 \\
+95\% CI & (0.47, 1.07) & (0.99, 1.56) & (1.54, 3.05) & (2.07, 6.90) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Model fit.} For ungrouped binary data the deviance gives no
+information on fit, so we grouped players by fitted probability. In a binned
+residual plot, 1 of 20 bins lies outside the $\pm 2$ SE bands (3 of 20
+without the interaction). The Hosmer--Lemeshow test gives $p = 0.18$ and
+$0.32$ with 8 and 12 groups but $p = 0.003$ with 10. That result is driven by
+the lowest-risk decile, mainly players aged 17--21 (9 injuries observed, 3.5
+expected), so risk may be slightly underestimated for the youngest players.
+No player is influential (maximum Cook's distance 0.035), and adding club
+does not improve the fit ($p = 0.57$).
+
+\textbf{Answer.} Previous injuries, age and training load are the key
+factors. High load is associated with injury mainly for older players.
+Position, and any link between position and load, does not explain injury risk.
+
+
+\section{Q2: Venue, opponent strength and goals}\label{sec:q2}
+
+\textbf{Model and selection.} Goals are counts, so we use a Poisson GLM with
+log link, where $\exp(\beta)$ is a rate ratio. To compare scoring and
+conceding directly, we stacked both counts (two rows per match, $n = 92$) and
+interacted a scored/conceded factor $C$ with venue $H$ and opponent rank $r$:
+\[
+\log \mu_{ij} = \beta_0 + \beta_1 C_j + \beta_2 H_i + \beta_3 r_i
+ + \gamma_1 C_j H_i + \gamma_2 C_j r_i .
+\]
+From the full three-way model, the venue $\times$ rank terms were not needed
+($\Delta D = 0.49$, 2 df, $p = 0.78$), confirming the parallel slopes in
+Figure~\ref{fig:goals}. Both interactions with $C$ were significant
+($\gamma_1$: $\Delta D = 10.00$, $p = 0.002$; $\gamma_2$: $\Delta D = 12.45$,
+$p < 0.001$), so venue and opponent strength affect conceding differently
+from scoring. The model treats goals scored and conceded in a match as
+independent.
+
+\textbf{Results.} At home Ashford are expected to score twice as many goals
+and concede about half as many as away (Table~\ref{tab:q2}). Each place lower
+the opponent finished raises expected goals scored by about 6\% and lowers
+goals conceded by about 5\%. From the top to the bottom club, that is a
+3.5-fold rise in goals scored and a 70\% fall in goals conceded.
+
+\begin{table}[ht]
+\centering
+\caption{Rate ratios from the stacked Poisson model (profile-likelihood 95\% CI).}
+\label{tab:q2}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Effect & Goals scored & Goals conceded \\
+\midrule
+Home vs away             & 2.00 (1.18, 3.49)    & 0.52 (0.26, 1.00) \\
+Opponent one place lower & 1.056 (1.017, 1.098) & 0.949 (0.905, 0.994) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Model fit.} The residual deviance is 82.58 on 86 df ($p = 0.58$),
+though with all fitted means below 5 the $\chi^2$ approximation is rough. The
+dispersion estimate is 0.78, and only 2 of 92 standardised deviance residuals
+lie outside $\pm 2$. The 8--0 win has by far the largest Cook's distance
+(0.32; guide $4/n = 0.04$). Without it both interactions remain significant
+($p = 0.008$ each), but the scoring effects alone weaken (venue $p = 0.06$,
+rank $p = 0.11$).
+
+\textbf{Answer.} Venue and opponent strength act in opposite directions on
+scoring and conceding. Ashford score more and concede fewer at home and
+against weaker opponents. The size of the scoring effects partly depends on
+one result.
+
+
+\section{Q3:}
+
+
+\section{Conclusions and limitations}
+[Q1] Injury risk rises with previous injuries (odds ratio 1.69 per injury),
+and high training load is associated with injury mainly for players aged
+about 30 and over. Position is not linked to injury. [Q2] Ashford score
+about twice as many goals at home and concede about half as many, and they
+score more and concede fewer against weaker opponents. 
+
+The analysis has several limitations. The data are observational, so the
+associations above need not be causal. For example, older players on high
+loads may differ in ways not recorded. Goal counts come from only 46 matches,
+and one result has a large influence on the scoring effects. Players at the
+same club may not be independent; a club effect made no difference here, but
+a mixed model would handle this more fully. Some groups are small (62
+goalkeepers, 20 players on load 1), so estimates for them are imprecise.
+
+
+\clearpage
+\appendix
+\section*{Appendix: R code}
+
+Shared workspace: \url{[link to shared workspace]}
+
+% Export the R code from the Rmd with knitr::purl("EDA.Rmd") (and the analysis
+% files) and include it here, e.g.
+% \lstinputlisting[language=R]{EDA.R}
+\textit{[Complete R code to be inserted.]}
+
+\end{document}
