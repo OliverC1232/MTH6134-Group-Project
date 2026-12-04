@@ -1,0 +1,329 @@
+---
+title: "Analysis [N]: Is Ashford United harder to beat at home?"
+subtitle: "Meridian Analytics for Ashford United FC -- Midland Premier League 2023/24"
+author: "Group [X]"
+output:
+  pdf_document:
+    fig_caption: true
+geometry: margin=2cm
+fontsize: 11pt
+---
+
+<!--
+KEY FINDING FOR THE EXECUTIVE SUMMARY (paste into the group summary and trim):
+Ashford are much harder to beat at home. Allowing for the strength of the opponent, the odds of
+avoiding defeat at home were about 7.5 times those away (95% CI roughly 1.4 to 40), and this home
+advantage was the same against strong and weak opponents. Against a mid-table side, the estimated
+chance of avoiding defeat is about 90% at home but under 60% away.
+-->
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      fig.pos = "!htb", fig.align = "center", out.width = "100%")
+
+# ---- Helper functions used throughout ----
+fmt_p  <- function(p) ifelse(is.na(p), "--", ifelse(p < 0.001, "<0.001", sprintf("%.3f", p)))
+pct    <- function(x) sprintf("%.0f%%", 100 * x)
+f2     <- function(x) sprintf("%.2f", x)
+ci_txt <- function(l, u, f = f2) paste0(f(l), " to ", f(u))
+inv_logit <- function(eta) 1 / (1 + exp(-eta))      # turns log-odds back into a probability
+```
+
+```{r data}
+# ---- Read and prepare the match data ----
+matches <- read.csv("ashford_matches.csv", stringsAsFactors = TRUE)
+matches$home_away <- relevel(matches$home_away, ref = "Away")      # away games as the baseline
+
+# Binary outcomes built from the score
+matches$win      <- as.integer(matches$goals_scored >  matches$goals_conceded)
+matches$not_lose <- as.integer(matches$goals_scored >= matches$goals_conceded)
+matches$result   <- factor(ifelse(matches$win == 1, "Win",
+                           ifelse(matches$not_lose == 1, "Draw", "Loss")),
+                           levels = c("Loss", "Draw", "Win"))
+
+# Opponent rank centred at the middle of the table (12.5), so the intercept refers
+# to an average opponent; also a three-group version used for checking the model
+matches$rank_c <- matches$opponent_rank - 12.5
+matches$tier   <- cut(matches$opponent_rank, breaks = c(0, 8, 16, 24),
+                      labels = c("Top 8", "Middle 8", "Bottom 8"))
+
+n_matches   <- nrow(matches)
+ashford_pos <- setdiff(1:24, matches$opponent_rank)               # Ashford's own final position
+```
+
+```{r eda, include = FALSE}
+# ---- Exploratory summaries ----
+tab_res <- table(matches$home_away, matches$result)
+tab_res
+prop.table(tab_res, 1)
+table(matches$home_away, matches$tier, matches$result)
+
+# Points: 3 for a win, 1 for a draw
+pts <- tapply(3 * matches$win + (matches$result == "Draw"), matches$home_away, sum)
+pts
+
+# Each opponent is played once at home and once away
+all(sort(matches$opponent_rank[matches$home_away == "Home"]) ==
+    sort(matches$opponent_rank[matches$home_away == "Away"]))
+
+win_rate   <- tapply(matches$win, matches$home_away, mean)
+unbeaten   <- tapply(matches$not_lose, matches$home_away, mean)
+```
+
+## Question and why we chose it
+
+**Does Ashford United get better results at home than away, once we allow for how strong the opponent is? And does any home advantage depend on the opponent's strength?**
+
+This question looks at the team rather than individual players, which complements our other analyses. It also matters to the club: if home advantage is real and large, home fixtures are where points are most reliably gained. Opponent strength has to be taken into account, because a run of easy home fixtures could otherwise look like a home advantage.
+
+## Data explored
+
+We used all `r n_matches` of Ashford's league matches (Ashford finished `r ashford_pos`th). Each opponent was played exactly once at home and once away, so home and away games were against identical sets of opponents. This makes a fair comparison of the two venues possible.
+
+The difference between venues is striking (Figure 1a). Ashford won `r pct(win_rate["Home"])` of home games and `r pct(win_rate["Away"])` of away games. They avoided defeat in `r pct(unbeaten["Home"])` of home games and `r pct(unbeaten["Away"])` of away games, and earned `r pts["Home"]` points at home compared with `r pts["Away"]` away. Results were also generally better against teams lower in the table, both home and away (Figure 1b).
+
+```{r fig1, fig.width = 7, fig.height = 2.6, fig.cap = "(a) Proportion of wins, draws and losses at home and away. (b) Result of each match against the opponent's final league position (1 = champions); points are spread slightly vertically so that they do not overlap."}
+par(mfrow = c(1, 2), mar = c(4, 4.2, 1.2, 0.5), cex = 0.75)
+cols_res <- c("firebrick", "grey70", "darkgreen")
+barplot(t(prop.table(tab_res, 1)), col = cols_res, ylab = "Proportion of matches",
+        xlab = "Venue", legend.text = levels(matches$result),
+        args.legend = list(x = "topright", bty = "n", cex = 0.85, inset = c(-0.02, 0)),
+        xlim = c(0, 3.4))
+mtext("(a)", side = 3, adj = 0, line = 0.2)
+set.seed(1)
+cols_ven <- c(Away = "darkorange", Home = "steelblue")
+plot(matches$opponent_rank, as.integer(matches$result) + runif(n_matches, -0.12, 0.12),
+     pch = ifelse(matches$home_away == "Home", 19, 17),
+     col = cols_ven[as.character(matches$home_away)],
+     yaxt = "n", ylim = c(0.7, 3.3), xlab = "Opponent's final league position",
+     ylab = "Result")
+axis(2, at = 1:3, labels = levels(matches$result), las = 1)
+legend("bottomright", legend = c("Home", "Away"), pch = c(19, 17),
+       col = cols_ven[c("Home", "Away")], bty = "n")
+mtext("(b)", side = 3, adj = 0, line = 0.2)
+```
+
+## Modelling approach
+
+Each match ends in a win, draw or loss. A model with three ordered outcomes is beyond the methods covered here, so we asked two yes/no questions instead, each of interest to the club:
+
+* **Did Ashford win?** (3 points)
+* **Did Ashford avoid defeat?** (at least 1 point)
+
+For a yes/no outcome the natural model is **logistic regression**: a generalised linear model with a Bernoulli (yes/no) response and a logit link. It models the log of the *odds* of the outcome, where the odds are the probability of "yes" divided by the probability of "no". This keeps every predicted probability between 0 and 1. Each effect is reported as an **odds ratio**: an odds ratio of 2 means the odds are doubled, and 1 means no effect. The explanatory variables are venue (home or away) and the opponent's final league position. We centred league position at 12.5, the middle of the table, so that the baseline refers to an average opponent.
+
+We built the models step by step. At each step we used a **likelihood ratio test (LRT)** to check whether a larger model fits the data better than a simpler one by more than chance alone would explain (a small $p$-value means it does). We also report **AIC**, which balances fit against the number of parameters; lower is better.
+
+## Model building
+
+```{r models, include = FALSE}
+# ---- Fit the same sequence of models for each outcome ----
+fit_models <- function(resp) {
+  f <- function(rhs) glm(as.formula(paste(resp, "~", rhs)), family = binomial, data = matches)
+  list(A = f("1"),                                   # no explanatory variables
+       B = f("home_away"),                           # venue only
+       R = f("rank_c"),                              # opponent rank only
+       C = f("home_away + rank_c"),                  # venue + opponent rank
+       D = f("home_away * rank_c"),                  # adds venue x rank interaction
+       E = f("home_away + rank_c + I(rank_c^2)"),    # allows a curved rank effect
+       F = f("home_away + tier"))                    # rank in three groups instead of a line
+}
+mw <- fit_models("win")
+md <- fit_models("not_lose")
+
+lrt_p <- function(small, big) anova(small, big, test = "Chisq")$`Pr(>Chi)`[2]
+lrt_stat <- function(small, big) anova(small, big, test = "Chisq")$Deviance[2]
+
+step_p <- function(ms) c(NA, lrt_p(ms$A, ms$B), lrt_p(ms$B, ms$C), lrt_p(ms$C, ms$D),
+                         lrt_p(ms$C, ms$E), NA)
+step_aic <- function(ms) sapply(ms[c("A", "B", "C", "D", "E", "F")], AIC)
+
+# Is venue still needed once rank is in the model? (C vs rank-only)
+venue_given_rank <- c(win = lrt_p(mw$R, mw$C), not_lose = lrt_p(md$R, md$C))
+
+lapply(mw[c("B", "C", "D")], summary)
+lapply(md[c("B", "C", "D")], summary)
+
+tab1 <- data.frame(
+  Model = c("A: no explanatory variables", "B: venue", "C: venue + opponent position",
+            "D: C + venue $\\times$ position", "E: C + position$^2$",
+            "F: venue + opponent group (top/middle/bottom 8)"),
+  `What the comparison asks` = c("Starting point",
+            "Does venue matter? (B vs A)",
+            "Does opponent strength add anything? (C vs B)",
+            "Does home advantage depend on the opponent? (D vs C)",
+            "Is the effect of position curved? (E vs C)",
+            "Are groups better than a straight line? (AIC only)"),
+  `Win: AIC` = sprintf("%.1f", step_aic(mw)), `Win: p` = fmt_p(step_p(mw)),
+  `Avoid defeat: AIC` = sprintf("%.1f", step_aic(md)), `Avoid defeat: p` = fmt_p(step_p(md)),
+  check.names = FALSE, row.names = NULL)
+```
+
+Table 1 shows the steps for both outcomes.
+
+1. **Venue alone (B).** Adding home/away clearly improved on the model with no explanatory variables, for both winning ($p =$ `r fmt_p(step_p(mw)[2])`) and avoiding defeat ($p =$ `r fmt_p(step_p(md)[2])`).
+2. **Adding opponent strength (C).** League position improved the model for avoiding defeat ($p =$ `r fmt_p(step_p(md)[3])`). For winning it was borderline ($p =$ `r fmt_p(step_p(mw)[3])`) but still lowered the AIC. We kept it in both models. Our question is explicitly about the effect of venue *after allowing for* opponent strength, and using the same model for both outcomes makes them easy to compare. With position included, venue remained clearly important (LRT $p =$ `r fmt_p(venue_given_rank["win"])` for winning, `r fmt_p(venue_given_rank["not_lose"])` for avoiding defeat).
+3. **Does the home advantage depend on the opponent? (D).** We added an *interaction*, which lets the effect of playing at home differ with the opponent's position. It gave no improvement ($p =$ `r fmt_p(step_p(mw)[4])` and `r fmt_p(step_p(md)[4])`). There is no evidence that home advantage is larger or smaller against strong teams, so we dropped it.
+4. **Checking the straight-line assumption (E, F).** A curved effect of position was not needed (E). Splitting opponents into three groups (F) fitted worse by AIC than the straight line. These two models are not nested, so we compare them by AIC only.
+
+Model C is therefore our final model for both outcomes.
+
+\begingroup\small
+
+```{r table1}
+knitr::kable(tab1, align = "llrrrr",
+             caption = "Model-building steps for both outcomes. Each p-value is from a likelihood ratio test of the comparison described; lower AIC indicates a better balance of fit and simplicity. Model C was chosen for both outcomes.")
+```
+
+\endgroup
+
+## Results
+
+```{r results-build, include = FALSE}
+fw <- mw$C; fd <- md$C
+summary(fw); summary(fd)
+exp(cbind(OR = coef(fw), confint.default(fw)))    # Wald 95% intervals, estimate +/- 1.96 SE
+exp(cbind(OR = coef(fd), confint.default(fd)))
+
+# Odds ratios with 95% CIs; the rank effect is reported per 5 league places
+or_table <- function(mod) {
+  b <- coef(mod); se <- sqrt(diag(vcov(mod)))
+  k <- c(1, 1, 5)                                  # intercept, home, opponent 5 places lower
+  data.frame(OR = exp(k * b), lower = exp(k * (b - 1.96 * se)),
+             upper = exp(k * (b + 1.96 * se)), p = 2 * pnorm(-abs(b / se)))
+}
+ow <- or_table(fw); od <- or_table(fd)
+
+tab2 <- data.frame(
+  Term = c("Baseline odds: away, mid-table opponent",
+           "Home vs away",
+           "Opponent 5 places lower in the table"),
+  `Win: OR (95% CI)` = paste0(f2(ow$OR), " (", ci_txt(ow$lower, ow$upper), ")"),
+  `Win: p` = fmt_p(ow$p),
+  `Avoid defeat: OR (95% CI)` = paste0(f2(od$OR), " (", ci_txt(od$lower, od$upper), ")"),
+  `Avoid defeat: p` = fmt_p(od$p),
+  check.names = FALSE, row.names = NULL)
+
+# Predicted probability with 95% CI (worked out on the log-odds scale, then converted back)
+pred_prob <- function(mod, venue, rank) {
+  nd <- data.frame(home_away = factor(venue, levels = levels(matches$home_away)),
+                   rank_c = rank - 12.5)
+  pr <- predict(mod, newdata = nd, type = "link", se.fit = TRUE)
+  data.frame(venue = venue, rank = rank, fit = inv_logit(pr$fit),
+             lower = inv_logit(pr$fit - 1.96 * pr$se.fit),
+             upper = inv_logit(pr$fit + 1.96 * pr$se.fit))
+}
+d_mid_h <- pred_prob(fd, "Home", 12); d_mid_a <- pred_prob(fd, "Away", 12)
+w_mid_h <- pred_prob(fw, "Home", 12); w_mid_a <- pred_prob(fw, "Away", 12)
+d_top_h <- pred_prob(fd, "Home", 1);  d_top_a <- pred_prob(fd, "Away", 1)
+```
+
+Table 2 gives the final estimates. The main findings are:
+
+* **Home advantage is substantial.** After allowing for the opponent's position, the odds of avoiding defeat at home were `r f2(od$OR[2])` times those away (95% CI `r ci_txt(od$lower[2], od$upper[2])`). The odds of winning were `r f2(ow$OR[2])` times higher (95% CI `r ci_txt(ow$lower[2], ow$upper[2])`). Neither interval includes 1, so both effects are unlikely to be due to chance. The intervals are very wide because 46 matches is a small amount of data. We can be confident that home advantage exists, but not of its exact size.
+* **Opponent strength matters more for avoiding defeat than for winning.** For each 5 places lower the opponent finished, the odds of avoiding defeat were multiplied by `r f2(od$OR[3])` (95% CI `r ci_txt(od$lower[3], od$upper[3])`). The corresponding effect on winning, `r f2(ow$OR[3])` (`r ci_txt(ow$lower[3], ow$upper[3])`), is in the same direction but less certain.
+* **In terms of probabilities** (Figure 2): against a mid-table opponent (12th), the estimated chance of avoiding defeat is `r pct(d_mid_h$fit)` at home (95% CI `r ci_txt(d_mid_h$lower, d_mid_h$upper, pct)`) and `r pct(d_mid_a$fit)` away (`r ci_txt(d_mid_a$lower, d_mid_a$upper, pct)`). The chance of winning against the same opponent is `r pct(w_mid_h$fit)` at home and `r pct(w_mid_a$fit)` away. Even against the champions, Ashford's estimated chance of avoiding defeat is `r pct(d_top_h$fit)` at home but only `r pct(d_top_a$fit)` away.
+
+\begingroup\small
+
+```{r table2}
+knitr::kable(tab2, align = "lrrrr",
+             caption = "Final model (C) for each outcome: odds ratios (OR) with 95% confidence intervals. An OR above 1 means higher odds of the outcome; the baseline row gives the odds (not a ratio) for an away game against a mid-table opponent.")
+```
+
+\endgroup
+
+```{r fig2, fig.width = 7, fig.height = 2.6, fig.cap = "Estimated probability of (a) winning and (b) avoiding defeat against the opponent's final league position, at home and away. Shaded bands are 95\\% confidence intervals; marks along the top and bottom show the actual match outcomes."}
+par(mfrow = c(1, 2), mar = c(4, 4, 1.2, 0.5), cex = 0.75)
+grid_rank <- seq(1, 24, by = 0.25)
+for (k in 1:2) {
+  mod <- list(fw, fd)[[k]]; y <- list(matches$win, matches$not_lose)[[k]]
+  plot(NA, xlim = c(1, 24), ylim = c(0, 1), xlab = "Opponent's final league position",
+       ylab = c("P(win)", "P(avoid defeat)")[k])
+  for (v in c("Away", "Home")) {
+    pp <- pred_prob(mod, v, grid_rank)
+    polygon(c(grid_rank, rev(grid_rank)), c(pp$lower, rev(pp$upper)),
+            col = adjustcolor(cols_ven[v], alpha.f = 0.2), border = NA)
+    lines(grid_rank, pp$fit, col = cols_ven[v], lwd = 2)
+    sel <- matches$home_away == v
+    points(matches$opponent_rank[sel], y[sel] + ifelse(v == "Home", -0.02, 0.02),
+           pch = "|", col = cols_ven[v])
+  }
+  legend("bottomright", legend = c("Home", "Away"), col = cols_ven[c("Home", "Away")],
+         lwd = 2, bty = "n")
+  mtext(c("(a) Win", "(b) Avoid defeat")[k], side = 3, adj = 0, line = 0.2)
+}
+```
+
+## How well do the models fit?
+
+```{r diagnostics-build, include = FALSE}
+n_par <- length(coef(fw)); n <- n_matches
+cook_thr <- 8 / (n - 2 * n_par)            # rule of thumb for an influential match
+lev_thr  <- 2 * n_par / n                  # rule of thumb for an unusual combination of x values
+cd_w <- cooks.distance(fw); cd_d <- cooks.distance(fd)
+rs_w <- rstandard(fw);      rs_d <- rstandard(fd)
+h_w  <- hatvalues(fw);      h_d  <- hatvalues(fd)
+c(win = sum(cd_w > cook_thr), not_lose = sum(cd_d > cook_thr))
+c(win = sum(abs(rs_w) > 2), not_lose = sum(abs(rs_d) > 2))
+c(win = sum(h_w > lev_thr), not_lose = sum(h_d > lev_thr))
+matches[which.max(cd_w), ]; matches[which.max(cd_d), ]
+
+# Sensitivity check: refit without the single most influential match
+fw_drop <- update(fw, data = matches[-which.max(cd_w), ])
+fd_drop <- update(fd, data = matches[-which.max(cd_d), ])
+or_home_drop <- c(win = unname(exp(coef(fw_drop)[2])), not_lose = unname(exp(coef(fd_drop)[2])))
+p_home_drop  <- c(win = coef(summary(fw_drop))[2, 4], not_lose = coef(summary(fd_drop))[2, 4])
+or_home_drop; p_home_drop
+
+# Observed vs expected counts by venue and opponent group
+oe <- function(y, f) {
+  g <- list(matches$home_away, matches$tier)
+  o <- tapply(y, g, sum); e <- tapply(f, g, sum); v <- tapply(f * (1 - f), g, sum)
+  list(obs = o, exp = e, z = (o - e) / sqrt(v))
+}
+oe_w <- oe(matches$win, fitted(fw)); oe_d <- oe(matches$not_lose, fitted(fd))
+oe_w; oe_d
+max_z <- max(abs(c(oe_w$z, oe_d$z)))
+```
+
+With a yes/no outcome, the usual residual plots and the overall deviance check tell us very little: every residual takes one of only two values. Grouping matches with identical explanatory variables does not help either, because each combination of venue and opponent occurs only once. We therefore used three checks that remain meaningful.
+
+* **Influential matches.** Cook's distance measures how much the estimates would change if one match were removed. No match exceeded the guideline of $8/(n-2p) =$ `r f2(cook_thr)` in either model (Figures 3a and 3b). We also refitted each model without its most influential match. The home odds ratio became `r f2(or_home_drop["win"])` for winning and `r f2(or_home_drop["not_lose"])` for avoiding defeat, and both remained statistically significant. No single result drives the findings.
+* **Surprising results.** Standardised residuals measure how unexpected each result is under the model. For winning none exceeded 2 in absolute value. For avoiding defeat `r sum(abs(rs_d) > 2)` did, only just (largest `r f2(max(abs(rs_d)))`), which is about what chance would produce in `r n` matches.
+* **Observed vs expected.** Within each venue and opponent group (top, middle and bottom eight), the number of wins and of matches without defeat predicted by the model was close to what actually happened (Figure 3c). All standardised differences were below `r sprintf("%.1f", ceiling(10 * max_z) / 10)` in absolute value.
+
+```{r fig3, fig.width = 7.5, fig.height = 2.4, fig.cap = "Model checks. Cook's distance for each match in the (a) win and (b) avoid-defeat models; the dashed line is the $8/(n-2p)$ guideline. (c) Observed against expected numbers of wins (circles) and matches without defeat (triangles) for each venue and opponent group; points near the dashed line indicate good agreement."}
+par(mfrow = c(1, 3), mar = c(4, 4, 1.2, 0.5), cex = 0.68)
+for (k in 1:2) {
+  cd <- list(cd_w, cd_d)[[k]]
+  plot(cd, type = "h", ylim = c(0, max(0.25, cook_thr * 1.1)), xlab = "Match",
+       ylab = "Cook's distance")
+  abline(h = cook_thr, lty = 2, col = "firebrick")
+  mtext(c("(a) Win", "(b) Avoid defeat")[k], side = 3, adj = 0, line = 0.2)
+}
+plot(as.vector(oe_w$exp), as.vector(oe_w$obs), pch = 19, xlim = c(0, 9), ylim = c(0, 9),
+     xlab = "Expected number", ylab = "Observed number")
+points(as.vector(oe_d$exp), as.vector(oe_d$obs), pch = 17, col = "grey40")
+abline(0, 1, lty = 2)
+legend("topleft", legend = c("Wins", "Avoided defeat"), pch = c(19, 17),
+       col = c("black", "grey40"), bty = "n")
+mtext("(c)", side = 3, adj = 0, line = 0.2)
+```
+
+## Limitations
+
+* **Small sample.** With only `r n_matches` matches the confidence intervals are wide. The data show clearly that a home advantage exists, but they cannot pin down its size.
+* **Two yes/no questions rather than one.** Splitting results into "win" and "avoid defeat" throws away some information, for example the difference between a draw and a loss in the win model.
+* **Opponent strength is measured by final league position.** This includes the results against Ashford themselves, and it does not reflect changes in form during the season.
+* **Matches are treated as independent.** Effects such as momentum, injuries or fixture congestion are not captured.
+* **One season, one club.** The findings describe Ashford in 2023/24 and may not carry over to other seasons.
+
+\newpage
+
+## Appendix: R code
+
+Shared workspace: [insert link here]
+
+```{r appendix, ref.label = setdiff(knitr::all_labels(), "appendix"), echo = TRUE, eval = FALSE}
+```
