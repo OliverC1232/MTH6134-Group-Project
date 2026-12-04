@@ -24,6 +24,7 @@ This Github repository contains the code and data files for our project. We anal
 
 OC investigating - likelihood/rate of goals scored, what factors are most influential?
 More specifically for injury - which positions are being overworked and should be targeted in future transfers?
+Factors related to minutes played.
 
 
 
