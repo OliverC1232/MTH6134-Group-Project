@@ -22,4 +22,16 @@ This document records the analytical decisions made during the Statistical Model
 - **Final Model:** frequency ~ history * injured + position, with no significant evidence of poor fit (p=0.1663)
 - **Next Steps:** Share findings and start prep for write up
 
+## 8th December 2026 - Playing Time Analysis
+- **Dataset:** league_players.csv (620 players across 24 clubs).
+- **Research focus:** Investigating how player age and position affect the total minutes played
+- **Model considered:** Multiple linear regression
+- **Outcome variable:** minutes_played
+- **Explanatory variables:** Age and playing position
+- **Reason for model choice:** Multiple linear regression was selected because minutes played is a continuous variable
+- **Model comparison:** Compared a model with and without an age-by-position interaction
+- **Final model:** minutes_played ~ age + position, as the interaction wasn't statistically significant (p=0.9541)
+- **Sensitivity analysis:** Investigated observation 43 and the 16 players recording 3960 minutes. Main conclusions remained consistent
+- **Next steps:** Prepare findings and statistical interpretation for the group report
+
 These notes will be updated as the group discusses and finalises its analytical decisions.
