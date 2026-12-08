@@ -24,14 +24,14 @@ This document records the analytical decisions made during the Statistical Model
 
 ## 8th December 2026 - Playing Time Analysis
 - **Dataset:** league_players.csv (620 players across 24 clubs).
-- **Research focus:** Investigating how player age and position affect the total minutes played
+- **Research focus:** Investigating how player age, position and training load relate to the total minutes played
 - **Model considered:** Multiple linear regression
 - **Outcome variable:** minutes_played
 - **Explanatory variables:** Age, playing position and training load
 - **Reason for model choice:** Multiple linear regression was selected because minutes played is a continuous variable
-- **Model comparison:** Compared a model with and without an age-by-position interaction
-- **Final model:** minutes_played ~ age + position, as the interaction wasn't statistically significant (p=0.9541)
-- **Sensitivity analysis:** Investigated observation 43 and the 16 players recording 3960 minutes. Main conclusions remained consistent
+- **Model comparison:** Tested age-by-position interaction, it didn't significantly improve the model (p=0.8716)
+- **Final model:** minutes_played ~ age + position + training_load, training load significantly improved model fit (p<0.001)
+- **Sensitivity analysis:** Excluding observation 43 and the 16 players recording 3960 minutes didn't materially change the main conclusions
 - **Next steps:** Prepare findings and statistical interpretation for the group report
 
 These notes will be updated as the group discusses and finalises its analytical decisions.
