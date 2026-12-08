@@ -27,7 +27,7 @@ This document records the analytical decisions made during the Statistical Model
 - **Research focus:** Investigating how player age and position affect the total minutes played
 - **Model considered:** Multiple linear regression
 - **Outcome variable:** minutes_played
-- **Explanatory variables:** Age and playing position
+- **Explanatory variables:** Age, playing position and training load
 - **Reason for model choice:** Multiple linear regression was selected because minutes played is a continuous variable
 - **Model comparison:** Compared a model with and without an age-by-position interaction
 - **Final model:** minutes_played ~ age + position, as the interaction wasn't statistically significant (p=0.9541)
