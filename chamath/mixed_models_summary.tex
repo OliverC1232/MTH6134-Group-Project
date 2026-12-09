@@ -1,0 +1,156 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+
+\captionsetup{labelfont=bf}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{center}
+  {\large\bfseries Mixed models: summary\par}
+\end{center}
+
+\subsection*{Approach}
+
+Both datasets are grouped. The 620 players come from 24 clubs, and Ashford
+played each of the other 23 teams twice (home and away). A GLM assumes every
+observation is independent, so we refitted our three questions as mixed models
+with a random intercept for club (or for opponent in Q1). This gives each club
+its own baseline, with the club effects assumed to be normally distributed with
+standard deviation $\sigma$. If $\sigma = 0$ the model is the same as the
+ordinary GLM, so we tested $\sigma = 0$ with a likelihood ratio test against the
+GLM, halving the $p$-value since $\sigma$ can't be negative. All models were
+fitted in R using \texttt{lme4}: \texttt{glmer} for goals and injuries, and
+\texttt{lmer} for minutes played.
+
+\begin{table}[H]
+\centering
+\caption{Random effect estimates.}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+ & Model (grouping) & SD $\sigma$ (95\% CI) & LRT $p$ \\
+\midrule
+Q1 goals scored   & Poisson GLMM (opponent)  & 0.34 (0, 0.74)  & 0.14 \\
+Q1 goals conceded & Poisson GLMM (opponent)  & 0 (0, 0.47)     & 0.50 \\
+Q2 injury         & Binomial GLMM (club)     & 0 (0, 0.46)     & 0.50 \\
+Q3 minutes        & Linear mixed model (club) & 85 (0, 156)    & 0.09 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Fixed effect estimates from the final models, with Wald 95\% CIs.}
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & Effect & Estimate (95\% CI) \\
+\midrule
+Q1 & Home vs away, goals scored (rate ratio)   & 2.00 (1.17, 3.42) \\
+   & Home vs away, goals conceded (rate ratio) & 0.52 (0.27, 1.02) \\
+   & Opponent 1 place lower, scored            & 1.052 (1.008, 1.098) \\
+   & Opponent 1 place lower, conceded          & 0.949 (0.906, 0.995) \\
+\midrule
+Q2 & Each previous injury (odds ratio)         & 1.69 (1.41, 2.03) \\
+   & +1 training load at age 20                & 0.71 (0.47, 1.07) \\
+   & +1 training load at age 25                & 1.24 (0.99, 1.56) \\
+   & +1 training load at age 30                & 2.17 (1.54, 3.05) \\
+   & +1 training load at age 35                & 3.78 (2.07, 6.90) \\
+\midrule
+Q3 & Goalkeeper vs defender (minutes)          & 580 (409, 751) \\
+   & Midfielder vs defender                    & $-322$ ($-437$, $-206$) \\
+   & Forward vs defender                       & $-621$ ($-750$, $-491$) \\
+   & +1 training load                          & 141 (93, 189) \\
+   & +1 year of age                            & $-1.2$ ($-13.5$, 11.2) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Results}
+
+For goals (Q1), Ashford scored about twice as many at home as away and
+conceded roughly half as many, although the conceded effect is only
+borderline. Each place lower down the table the opponent finished meant about
+5\% more goals scored and 5\% fewer conceded. The venue $\times$ rank
+interaction wasn't needed ($p = 0.56$ for scored, 0.72 for conceded). The
+opponent effect was not significant for goals scored ($p = 0.14$) and was
+estimated as zero for goals conceded. Figure~\ref{fig:re}a shows that most of
+the opponent variation comes from the 8--0 win against the bottom team. When we
+left that game out, the opponent SD went to zero and the scoring effects got
+weaker (home 1.71, $p = 0.06$; rank 1.034, $p = 0.11$), so they depend quite a
+lot on one result. The Pearson dispersion was below 1 in both models (0.70 and
+0.59), so there is no sign of overdispersion.
+
+For injuries (Q2), the club SD was exactly zero, so the mixed model gives the
+same estimates as a normal logistic regression. Backward elimination removed
+minutes played, BMI and position ($p = 0.69$ for all three together), and the
+age $\times$ training load interaction was kept ($p < 0.001$). Each previous
+injury multiplies the odds of injury by about 1.7. Training load only seems to
+matter for older players: there is no real effect at 20, but by 30 each extra
+point of load roughly doubles the odds. For the second part of the question we
+added position, and then position $\times$ load, back into the model. Neither
+helped ($p = 0.47$ and 0.78), so we found no evidence that a link between
+position and training load explains injury risk. In a binned residual plot only
+1 of the 20 bins was outside the $\pm 2$ SE limits.
+
+For minutes played (Q3), position and training load both mattered
+($p < 0.001$) but age didn't ($p = 0.85$), and an age-squared term didn't help
+either ($p = 0.11$). Goalkeepers played about 580 more minutes than defenders
+and forwards about 620 fewer, and each extra point of training load went with
+about 140 more minutes. This was the only model with a non-zero club effect,
+but it is small. The club SD is 85 minutes compared with a residual SD of 599,
+so clubs account for only about 2\% of the variation ($p = 0.09$). Ashford are
+32 minutes above average and every club's interval includes zero
+(Figure~\ref{fig:re}b). The residuals looked roughly normal (Shapiro--Wilk
+$p = 0.56$).
+
+Overall, adding random effects didn't change any of our conclusions, which
+suggests the simpler GLMs in the main report are reasonable.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.27\textwidth}
+  \centering
+  \includegraphics[height=5.2cm]{fig_opponent_effects.pdf}
+  \caption{Opponents}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.27\textwidth}
+  \centering
+  \includegraphics[height=5.2cm]{fig_club_effects.pdf}
+  \caption{Clubs}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.44\textwidth}
+  \centering
+  \includegraphics[height=5cm]{fig_minutes_age.pdf}
+  \caption{Minutes played against age}
+\end{subfigure}
+\caption{(a) and (b) show the estimated random effects with 95\% intervals, for opponents in the goals-scored model and clubs in the minutes model.
+Opponents are labelled by their final rank and (a) is on the log scale. The
+injury model's club effects are all zero so they aren't plotted. (c) shows
+minutes played by age and position, with fitted lines for an average club at
+training load 3.}
+\label{fig:re}
+\end{figure}
+
+\subsection*{Limitations}
+
+There are a few limitations. With only 23 opponents and 24 clubs, the random
+effect SDs are hard to estimate, which is why their confidence intervals are so
+wide. Each opponent was only played twice, which isn't really enough to separate
+an opponent's quality from chance, and the 8--0 result has a big influence. A
+zero SD (a ``singular fit'' in R) means we couldn't detect a club or opponent
+effect, not that there definitely isn't one. Minutes played are capped at 3960
+(16 players, 12 of them goalkeepers), which a linear model doesn't account for,
+although the largest fitted value is about 3600 so this probably doesn't matter
+much. Finally, the data are observational, so none of these relationships can be
+taken as causal.
+
+\end{document}
