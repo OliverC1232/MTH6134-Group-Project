@@ -19,18 +19,21 @@ This Github repository contains the code and data files for our project. We anal
 
 ### Main Questions
 1. How does home/away conditions and the strength of opponent affect the number of goals Ashford United score/concede
+
 Mixed Model
 GLM
 Logistic
 
 2. What are the key factors affecting the player's risk of injury? Could this be explained by a link between position and training load?
+
 Mixed Model
 Contingency Tables
 Poisson
 GLM
 Logistic
 
-4. How does a player's age and position affect the number of minutes they play during the season?
+3. How does a player's age and position affect the number of minutes they play during the season?
+
 Poisson
 Contingency Tables
 Mixed Models
