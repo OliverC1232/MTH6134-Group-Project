@@ -2,7 +2,7 @@
 
 ### Project Group M
 
-### *Note: This project is in progress! More updates to follow...*
+### TODO: see the questions and write up sections. Thanks!
 
 ### Introduction
 This Github repository contains the code and data files for our project. We analysed data from the fictional Midland Premier League and applied various statistical methods from the MTH6134 module, interpreted results and made inferences based on our models.
