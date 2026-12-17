@@ -20,27 +20,29 @@ This Github repository contains the code and data files for our project. We anal
 ### Main Questions
 1. How does home/away conditions and the strength of opponent affect the number of goals Ashford United score/concede
 
-Mixed Model
-GLM
-Logistic
+- Mixed Model,
+- GLM,
+- Logistic
 
 2. What are the key factors affecting the player's risk of injury? Could this be explained by a link between position and training load?
 
-Mixed Model
-Contingency Tables
-Poisson
-GLM
-Logistic
+- Contingency Tables,
+- Poisson,
+- GLM,
+- Logistic,
+- (skip: Mixed Model)
 
 3. How does a player's age and position affect the number of minutes they play during the season?
 
-Poisson
-Contingency Tables
-Mixed Models
+- Poisson,
+- Contingency Tables,
+- Mixed Models
 
 ### Project Write-ups - example template
 
-Non-exhaustive, please do add to this, ensuring we follow the brief.
+Complete a report-style write up for the assigned questions (should be 2 questions each).
+
+Non-exhaustive, please do add to this, ensuring we follow the brief. Examples may not be accurate and just for representation of ideas.
 
 - Model Type: we picked the models we worked with beforehand, so explain why the particular model ended up being suitable for an aspect of the question.
 - Model Selection: how did you choose which covariates to include/exclude? (e.g. forward/backward selection). Include the metrics you used, such as AIC, deviance. Ensure you clearly state the form of your final model (in equation form), ideally on a separate line so it's super clear what the model used was
