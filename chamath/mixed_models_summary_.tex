@@ -1,0 +1,146 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\captionsetup{labelfont=bf}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{center}
+  {\large\bfseries Mixed models: summary\par}
+\end{center}
+
+\subsection*{Approach}
+
+The players come from 24 clubs, and Ashford played each of 23 opponents twice,
+so the data are grouped. A GLM assumes independent observations, so we added a
+random intercept for club (or opponent), which gives each group its own
+baseline. The group effects are assumed normal with SD $\sigma$; if
+$\sigma = 0$ the model is just the ordinary GLM. We tested $\sigma = 0$ with a
+likelihood ratio test (LRT) against the GLM and compared AICs. Models were
+fitted in R with \texttt{lme4} (\texttt{glmer}, \texttt{lmer}), and terms were
+chosen with \texttt{drop1} and \texttt{anova}. Q3 models were compared using ML
+and the final estimates use REML. Age was centred at 25 and training load at 3,
+and opponents were identified by their final rank.
+
+\begin{table}[H]
+\centering
+\small
+\caption{The models. Each type matches the response: counts are Poisson, yes/no
+is binomial and a continuous outcome is normal. $\sigma$ is the SD of the
+club/opponent effects (log scale for Q1, log-odds for Q2, minutes for Q3), and a
+large LRT $p$ means the random effect isn't needed.}
+\begin{tabularx}{\textwidth}{@{}l l l Y c c@{}}
+\toprule
+ & Response & Model & Final model & SD $\sigma$ & LRT $p$ \\
+\midrule
+Q1 & Goals (count) & Poisson GLMM, log link & home/away + opponent rank + (1 $|$ opponent) & 0.34 / 0 & 0.27 / 1.00 \\
+Q2 & Injured (yes/no) & Binomial GLMM, logit link & previous injuries + age $\times$ load + (1 $|$ club) & 0 & 1.00 \\
+Q3 & Minutes (continuous) & Linear mixed model & age + position + load + (1 $|$ club) & 85 & 0.18 \\
+\bottomrule
+\end{tabularx}
+\par\smallskip
+{\footnotesize Q1 values are for goals scored / conceded.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Estimates from the final models (95\% Wald CIs). Ratios multiply: a rate
+ratio of 2.00 means twice as many goals, and an odds ratio of 1.69 means 69\%
+higher odds. Q3 values are in minutes. A CI that includes 1 (ratios) or 0
+(minutes) means no clear effect.}
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & Effect & Estimate (95\% CI) \\
+\midrule
+Q1 & Home vs away, goals scored (rate ratio)   & 2.00 (1.17, 3.42) \\
+   & Home vs away, goals conceded (rate ratio) & 0.52 (0.27, 1.02) \\
+   & Opponent 1 place lower, scored            & 1.052 (1.008, 1.098) \\
+   & Opponent 1 place lower, conceded          & 0.949 (0.906, 0.995) \\
+\midrule
+Q2 & Each previous injury (odds ratio)         & 1.69 (1.41, 2.03) \\
+   & +1 training load at age 20 / 25           & 0.71 (0.47, 1.07) / 1.24 (0.99, 1.56) \\
+   & +1 training load at age 30 / 35           & 2.17 (1.54, 3.05) / 3.78 (2.07, 6.90) \\
+\midrule
+Q3 & Goalkeeper vs defender                    & 580 (409, 751) \\
+   & Midfielder / forward vs defender          & $-322$ ($-437$, $-206$) / $-621$ ($-750$, $-491$) \\
+   & +1 training load                          & 141 (93, 189) \\
+   & +1 year of age                            & $-1.2$ ($-13.5$, 11.2) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Results}
+
+\textbf{Q1.} Ashford scored about twice as many goals at home and conceded about
+half as many (borderline). Each place lower the opponent finished meant about
+5\% more scored and 5\% fewer conceded. The venue $\times$ rank interaction
+wasn't needed ($p = 0.56$, 0.72). The opponent effect was small and not
+significant, and came mostly from the 8--0 win (the point well above the line in
+Figure~\ref{fig:re}a). Without
+that game the scoring effects weaken (home $p = 0.06$, rank $p = 0.11$). Pearson
+dispersion was 0.70 and 0.59, so there is no overdispersion.
+
+\textbf{Q2.} The club SD was zero, so this is the same as the logistic GLM.
+Minutes, BMI and position were dropped ($p = 0.69$ together) and age $\times$
+load was kept ($p < 0.001$). Training load only raises injury risk for older
+players. Adding position ($p = 0.47$) or position $\times$ load ($p = 0.78$) didn't
+help. Residual plots weren't used, as residuals from a 0/1 response can only take
+two values.
+
+\textbf{Q3.} Position and training load mattered ($p < 0.001$) but age didn't
+($p = 0.85$; age$^2$ $p = 0.11$). Clubs explain only about 2\% of the variation
+($\sigma = 85$ vs residual SD 599), with club effects from about $-120$ to
+$+100$ minutes. Q-Q plots of the residuals and of the club effects
+(Figure~\ref{fig:re}b) were close to straight lines.
+
+\textbf{Overall.} Adding random effects changed none of the conclusions, and the
+AIC was slightly lower without them in all four models, so the simpler GLMs are
+reasonable.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.27\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{fig_opponent_effects.png}
+  \caption{Opponents}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.27\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{fig_club_effects.png}
+  \caption{Clubs}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.44\textwidth}
+  \centering
+  \includegraphics[height=5cm]{fig_minutes_age.png}
+  \caption{Minutes played against age}
+\end{subfigure}
+\caption{(a), (b) Q-Q plots of the estimated opponent effects (goals scored) and
+club effects (minutes). Points close to the line mean the normal assumption for
+the random effects looks reasonable. The injury model's club effects are all
+zero. (c) Minutes by age and position, with fitted lines for an average club at
+load 3.}
+\label{fig:re}
+\end{figure}
+
+\subsection*{Limitations}
+
+With only 23 opponents and 24 clubs, the SDs are imprecise, and each opponent was
+played just twice, with one 8--0 result having a big influence. A zero SD
+(``singular fit'') means no effect was detected, not that there is none. Minutes
+are capped at 3960, which a linear model ignores, but fitted values only reach
+about 3600. The data are observational, so the results aren't causal.
+
+\end{document}
