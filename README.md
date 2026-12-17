@@ -22,11 +22,14 @@ This Github repository contains the code and data files for our project. We anal
 2. What are the key factors affecting the player's risk of injury? Could this be explained by a link between position and training load?
 3. How does a player's age and position affect the number of minutes they play during the season?
 
+### Project Write-ups - example template
 
-OC investigating - likelihood/rate of goals scored, what factors are most influential?
-More specifically for injury - which positions are being overworked and should be targeted in future transfers?
-Factors related to minutes played.
+Non-exhaustive, please do add to this, ensuring we follow the brief.
 
+- Model Type: we picked the models we worked with beforehand, so explain why the particular model ended up being suitable for an aspect of the question.
+- Model Selection: how did you choose which covariates to include/exclude? (e.g. forward/backward selection). Include the metrics you used, such as AIC, deviance. Ensure you clearly state the form of your final model (in equation form), ideally on a separate line so it's super clear what the model used was
+- Goodness of fit: explain the test(s) you used to ensure the selected model was the best fit you could do.
+- Result: Explain the inferences you can make in your model in your own words. Include confidence intervals where needed. The main point here is to state a meaningful, clear conclusion that can be passed on to an executive board/head coach. e.g. instead of just 'the parameter for age was x', may be better to say 'the parameter for age is x (with confidence interval ...), this shows that older players are at much higher risk of injury, and their playing time should be managed more carefully'. [don't know if this conclusion is correct, just an example]
 
 
 ### Contributions:
