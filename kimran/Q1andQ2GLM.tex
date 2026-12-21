@@ -1,0 +1,200 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\section{Q1: How do home/away conditions and the strength of opponent affect the number of goals Ashford United score/concede?}\label{sec:q1}
+
+\subsection*{Model type}
+Goals scored and goals conceded are counts: small, non-negative whole numbers.
+A normal linear model is unsuitable, because it could predict negative counts
+and assumes a constant variance, whereas the variance of a count grows with its
+mean. We therefore fit two Poisson GLMs with the canonical log link,
+$\log \mu_i = \eta_i$, one for goals scored and one for goals conceded, each
+with the same covariates. The log link keeps every fitted mean positive, and
+$\exp(\beta)$ is a rate ratio: the factor by which the expected number of goals
+changes for a one-unit change in that covariate. For the Poisson family the
+dispersion parameter is fixed at $\phi = 1$.
+
+\subsection*{Model selection}
+For each response we started from the model with venue, opponent rank and their
+interaction, and simplified it using change-in-deviance tests against $\chi^2$
+(\texttt{drop1}). The interaction was tested first, as the principle of
+hierarchy requires.
+
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Term tested (change in deviance, 1 df) & Goals scored & Goals conceded \\
+\midrule
+home\_away $\times$ opponent\_rank & 0.36 ($p = 0.55$) & 0.13 ($p = 0.72$) \\
+home\_away (after dropping interaction) & 6.80 ($p = 0.009$) & 3.86 ($p = 0.050$) \\
+opponent\_rank (after dropping interaction) & 8.26 ($p = 0.004$) & 4.91 ($p = 0.027$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Neither interaction is needed, so the effect of opponent strength is the same
+at home and away. Removing it also lowers AIC (scored 135.1 to 133.4; conceded
+103.7 to 101.8). Both main effects are kept in both models. The final model,
+fitted separately to goals scored and to goals conceded, is
+\[
+\boxed{\;\log \mu_i = \beta_0 + \beta_1\,\mathrm{Home}_i + \beta_2\,\mathrm{rank}_i\;}
+\]
+where $\mu_i$ is the expected number of goals in match $i$, $\mathrm{Home}_i =
+1$ for a home match and 0 away, and $\mathrm{rank}_i$ is the opponent's final
+league position (1 = strongest, 24 = weakest).
+
+\subsection*{Goodness of fit}
+We compared each model with the saturated model. The residual deviance is 49.78
+on 43 df for goals scored ($p = 0.22$) and 32.80 on 43 df for goals conceded
+($p = 0.87$), so neither shows evidence of lack of fit. However, the $\chi^2$
+approximation needs fitted Poisson means above about 5, and here none is above
+3, so these tests are only a rough guide. We therefore also checked the
+standardised deviance residuals, leverage and Cook's distance. For goals
+conceded, no residual lies outside $\pm 2$ and every Cook's distance is below
+the $4/n = 0.087$ guide. For goals scored, one match stands out: the 8--0 home
+win against the bottom club. It has standardised residual 2.61, leverage 0.16
+(above twice the average leverage, $2p/n = 0.13$) and Cook's distance 0.64,
+far above the next largest (0.08). Refitting without it, the scoring rate
+ratios fall to 1.71 for home (95\% CI 0.98 to 3.03) and 1.034 per rank place
+(0.993 to 1.078), and neither is significant at the 5\% level. The conceding
+model is hardly affected by removing this match.
+
+\subsection*{Results}
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Rate ratio (profile 95\% CI) & Goals scored & Goals conceded \\
+\midrule
+Home vs away             & 2.00 (1.18, 3.49)    & 0.52 (0.26, 1.00) \\
+Opponent one place lower & 1.056 (1.017, 1.098) & 0.949 (0.905, 0.994) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Playing at home helps at both ends of the pitch.} For an opponent of the
+same strength, Ashford are expected to score twice as many goals at home as
+away, and to concede about half as many. This matches the season's averages:
+1.74 goals scored and 0.57 conceded per home match, against 0.87 and 1.09 away.
+The conceding interval only just reaches 1, so that effect is borderline.
+
+\textbf{Weaker opponents mean more goals for and fewer against.} Each place
+lower in the table the opponent finished raises Ashford's expected goals scored
+by about 6\% and lowers goals conceded by about 5\%. From the top club to the
+bottom club, that is about three and a half times as many goals scored and 70\%
+fewer conceded.
+
+\textbf{How certain is this?} The conceding results are stable. The size of the
+scoring effects depends heavily on the single 8--0 win, and without it the
+evidence for them is weak. These conclusions rest on 46 matches from one
+season.
+
+\textbf{Summary for the club.} Ashford score more and concede fewer at home and
+against weaker opponents. The relationship with opponent strength is the same
+at home and away.
+
+
+\section{Q2: What are the key factors affecting the player's risk of injury? Could this be explained by a link between position and training load?}\label{sec:q2}
+
+\subsection*{Model type}
+The response, \texttt{injured}, is binary: 1 if the player was injured during
+the season and 0 otherwise. A normal linear model could predict probabilities
+outside $[0, 1]$, and the variance of a binary response, $\pi(1 - \pi)$,
+depends on its mean. We therefore fit a binomial GLM (logistic regression) with
+the canonical logit link, $\log\{\pi/(1-\pi)\} = \eta$. This keeps every
+fitted probability between 0 and 1, and $\exp(\beta)$ is an odds ratio. Each of
+the 620 rows is one player, so the data are ungrouped (Bernoulli), with
+$\phi = 1$.
+
+\subsection*{Model selection}
+We started from the model containing all six player variables (age, minutes
+played, training load, previous injuries, BMI and position; residual deviance
+536.22 on 611 df, AIC 554.2). We then used backward elimination with
+change-in-deviance tests (\texttt{drop1}), removing at each step the least
+significant term. Minutes played ($p = 0.96$), BMI ($p = 0.58$) and position
+($\Delta D = 2.74$ on 3 df, $p = 0.43$) were removed in turn, and AIC fell to
+547.3. Removing age, training load or previous injuries from this model
+significantly increased the deviance (all $p < 0.004$).
+
+Next we added all two-way interactions between these three covariates and
+tested each by deletion. Only age $\times$ training load was significant
+($\Delta D = 15.06$, 1 df, $p < 0.001$); the others gave $p = 0.07$ and
+$p = 0.83$. Adding this interaction to the main-effects model reduces the
+deviance from 539.27 to 525.30 ($\Delta D = 13.97$, 1 df, $p < 0.001$) and
+AIC from 547.3 to 535.3. By the principle of hierarchy, the main effects of
+age and training load stay in. For the second part of the question, we added
+position and then position $\times$ training load to this model. Neither
+improved the fit ($p = 0.47$ and $p = 0.78$). The final model is
+\[
+\boxed{\;\operatorname{logit}(\pi_i) = \beta_0 + \beta_1\,\mathrm{age}_i
+ + \beta_2\,\mathrm{load}_i + \beta_3\,(\mathrm{age}_i \times \mathrm{load}_i)
+ + \beta_4\,\mathrm{prev}_i\;}
+\]
+where $\pi_i$ is the probability that player $i$ is injured. The estimates
+are $\hat\beta_1 = -0.260$ (SE 0.103), $\hat\beta_2 = -2.566$ (0.797),
+$\hat\beta_3 = 0.111$ (0.031) and $\hat\beta_4 = 0.526$ (0.092).
+
+\subsection*{Goodness of fit}
+For ungrouped binary data the residual deviance (525.30 on 615 df) is not
+approximately $\chi^2$, so it cannot be used to compare the model with the
+saturated model. Ordinary residual plots are also hard to read, because they
+form two bands, one for each response value. Instead we used a binned residual
+plot: players are grouped into 20 bins by fitted probability, and the average
+residual in each bin is plotted. If the model were true, about 95\% of these
+averages would lie within $\pm 2$ standard errors. For the final model 1 of
+20 bins lies outside the bands, against 3 of 20 without the interaction. No
+Cook's distance is above 0.035. 43 players exceed the $4/n$ guide, which is
+expected with binary data because an injured player with a low fitted risk
+always has a large residual. Refitting without them leaves the sign and
+significance of every coefficient unchanged.
+
+\subsection*{Results}
+\textbf{Injury history is the strongest warning sign.} Each previous injury
+multiplies a player's odds of injury this season by 1.69 (profile 95\% CI 1.41
+to 2.03), whatever their age or training load. A player with two previous
+injuries has nearly three times the odds of one with none.
+
+\textbf{Training load matters mainly for older players.} Because of the
+interaction, the effect of one extra point of training load on the odds is
+$\exp(\hat\beta_2 + \hat\beta_3 \times \mathrm{age})$, which depends on age:
+
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Age & 20 & 25 & 30 & 35 \\
+\midrule
+Estimated odds ratio per extra point of training load & 0.71 & 1.24 & 2.17 & 3.78 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For each extra year of age, the effect of a load point is multiplied by
+$\exp(\hat\beta_3) = 1.12$ (profile 95\% CI 1.05 to 1.19). Since this interval
+excludes 1, the effect of training load clearly grows with age. For the
+youngest players heavier training is not linked to higher risk, while from
+about age 30 each extra point of load roughly doubles the odds of injury or
+more. For example, a 30-year-old with one previous injury has an estimated
+21\% chance of injury at load 3, rising to 55\% at load 5.
+
+\textbf{Position does not explain injury risk.} Once age, load and injury
+history are accounted for, players in different positions have similar risk,
+and the effect of training load is the same in every position.
+
+\textbf{Summary for the club.} The players at highest risk are those with
+previous injuries and those aged about 30 and over on high training loads.
+Position adds nothing once these are known, so a link between position and
+training load does not explain injury risk. These are associations in
+observational data, not proof that load causes injury, and estimates for small
+groups are less precise (only 56 players are over 30).
+
+\end{document}
