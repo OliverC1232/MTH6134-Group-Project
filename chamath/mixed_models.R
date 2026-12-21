@@ -59,6 +59,18 @@ anova(q1c, update(q1c, . ~ . + home_away:opponent_rank))
 drop1(q1c, test = "Chisq")
 re_test(q1c, glm(goals_conceded ~ home_away + opponent_rank, family = poisson, data = matches))
 
+# any large pearson residuals? (none outside +/- 2)
+sum(abs(residuals(q1s, type = "pearson")) > 2)
+sum(abs(residuals(q1c, type = "pearson")) > 2)
+
+# expected goals against a typical team of a given rank (no opponent effect)
+bs <- fixef(q1s)
+bc <- fixef(q1c)
+exp(bs[["(Intercept)"]] + bs[["opponent_rank"]] * 2)                            # scored, away at 2nd
+exp(bs[["(Intercept)"]] + bs[["home_awayHome"]] + bs[["opponent_rank"]] * 22)   # scored, home to 22nd
+exp(bc[["(Intercept)"]] + bc[["opponent_rank"]] * 2)                            # conceded, away at 2nd
+exp(bc[["(Intercept)"]] + bc[["home_awayHome"]] + bc[["opponent_rank"]] * 22)   # conceded, home to 22nd
+
 # refit without the 8-0 game to see how much it matters
 q1s_no8 <- update(q1s, data = subset(matches, goals_scored < 8))
 summary(q1s_no8)
@@ -126,6 +138,12 @@ summary(q3)
 confint(q3, parm = "beta_", method = "Wald")
 vc <- as.data.frame(VarCorr(q3))
 vc$vcov[1] / sum(vc$vcov)  # proportion of variance from clubs
+
+# typical minutes by position for a 25 year old on load 3 (average club)
+b3 <- fixef(q3)
+b3[["(Intercept)"]] + 3 * b3[["training_load"]] +
+  c(DEF = 0, FWD = b3[["positionFWD"]], GK = b3[["positionGK"]], MID = b3[["positionMID"]])
+ranef(q3)$team["Ashford United", ]  # ashford's club effect in minutes
 
 # checks
 plot(fitted(q3), residuals(q3), xlab = "Fitted minutes", ylab = "Residual")
