@@ -1,0 +1,177 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=normalsize, labelfont=bf}
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=0.15em, topsep=0.3em}
+
+\begin{document}
+
+
+\section*{Q1: Home/away, opponent strength and goals (mixed model)}
+
+\textbf{Model type.} Goals in Ashford's 46 matches are small counts, mostly 0 to
+2, so we used a Poisson model with a log link. Ashford played each of the other
+23 teams twice, so the two matches against the same team may be related.
+A Poisson GLMM with a random intercept for opponent allows for this by giving
+each opponent its own baseline. If the opponent SD is zero, it reduces to the
+ordinary Poisson GLM. Opponents were identified by their final rank (1 = top,
+24 = bottom), and we fitted separate models for goals scored and conceded.
+
+\textbf{Model selection.} We compared models with likelihood ratio tests (LRTs),
+which test whether extra terms improve the fit significantly, and with AIC, where
+lower means a better balance of fit and simplicity. The home/away $\times$ rank
+interaction wasn't needed ($p = 0.56$ for scored, $0.72$ for conceded), so the
+link between opponent strength and goals is the same home and away. Both main
+effects were kept, as removing either made the fit significantly worse (scored: home $p = 0.009$, rank $p = 0.028$; conceded: home $p = 0.050$,
+rank $p = 0.027$). The opponent random effect didn't improve on the plain Poisson
+GLM. For goals scored $\sigma_b = 0.34$ (LRT $p = 0.27$, AIC 134.2 vs 133.4), and
+for goals conceded $\sigma_b = 0$ (AIC 103.8 vs 101.8). The final model, for
+match $j$ against opponent $i$, is
+\[
+Y_{ij} \sim \text{Poisson}(\mu_{ij}), \qquad
+\log \mu_{ij} = \beta_0 + \beta_1\,\text{home}_{ij} + \beta_2\,\text{rank}_i + b_i,
+\qquad b_i \sim N(0, \sigma_b^2).
+\]
+Since the opponent effect is small and AIC is lower without it, the simpler
+Poisson GLM is adequate, and the mixed model confirms its results. There are no
+``bogey teams'' beyond what league position already explains.
+
+\textbf{Goodness of fit.} The Pearson dispersion was 0.70 for goals scored and
+0.59 for conceded, so there is no overdispersion, and no Pearson residual lay
+outside $\pm 2$. In a Q-Q plot of the opponent effects (Figure~\ref{fig:qq1}),
+the points follow the line apart from the bottom club, against whom Ashford won
+8--0. When we refitted without that match, the opponent SD dropped to 0 and the
+goals-scored effects got weaker and were no longer significant, as both CIs now
+include 1 (home 1.71, 95\% CI 0.97 to 2.98; rank 1.034, 0.993 to 1.077).
+
+\textbf{Results.} Ashford are expected to score twice as many goals at home as away and to concede
+about half as many (the conceded result is borderline, as its CI just reaches 1; Table~\ref{tab:q1}). Each place lower the opponent finished is associated with
+about 5\% more goals scored and 5\% fewer conceded. In practice, away at the
+2nd-placed team Ashford can expect about 0.45 goals for and 1.8 against, but at
+home to the 22nd-placed team about 2.5 for and 0.3 against.
+
+\begin{center}
+\captionsetup{font=small}
+\begin{minipage}[c]{0.68\textwidth}\centering
+\captionof{table}{Rate ratios from the final Q1 models (Wald 95\% CIs). A CI that includes 1 means no clear effect.}\label{tab:q1}
+\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & Goals scored & Goals conceded \\
+\midrule
+Home vs away                         & 2.00 (1.17, 3.42)    & 0.52 (0.27, 1.02) \\
+Opponent finished one place lower    & 1.052 (1.008, 1.098) & 0.949 (0.906, 0.995) \\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.28\textwidth}\centering
+\includegraphics[width=0.85\linewidth]{fig_opponent_effects.png}
+\captionof{figure}{Q-Q plot of the opponent effects (goals scored).}\label{fig:qq1}
+\end{minipage}
+\end{center}
+
+\textbf{Key message.} Ashford score far more and concede far less at home than
+away, and their results are also closely linked to how good the opponent is. Points targets and tactics could be planned around
+venue and opponent, for example a more defensive approach away to top teams.
+Part of the home advantage comes from one 8--0 win, so the real effect may be a
+bit smaller.
+
+\textbf{Limitations.} With only 46 matches, and each opponent played twice, the
+estimates are imprecise. Opponent strength is the final league rank, which
+doesn't capture form or line-ups at the time of each match.
+
+
+\section*{Q3: Age, position and minutes played (mixed model)}
+
+\textbf{Model type.} Minutes played in the season (105 to 3960) for all 620
+players is a continuous measurement, so we used a normal linear model. Players
+at the same club may share squad-rotation policies, so we added a random
+intercept for each of the 24 clubs, which gives a linear mixed model. Age (17 to
+36) was centred at 25.
+
+\textbf{Model selection.} Models were compared with LRTs on maximum likelihood
+(ML) fits, and the final estimates use REML. Position was strongly needed
+(LRT $= 175.7$ on 3 df, $p < 0.001$), but age was not ($p = 0.85$), even as a
+curve (age$^2$, $p = 0.11$) or for one position (age $\times$ position,
+$p = 0.85$). Of the other variables, training load improved the model
+($p < 0.001$), but previous injuries, BMI and injury status didn't ($p = 0.92$).
+Age was kept because the question asks about it. The club random effect was not
+significant (LRT $p = 0.18$, AIC 9709.9 vs 9709.7 without it), so there is no
+clear evidence that clubs differ. The final model, for player $k$ at club $j$, is
+\[
+\text{minutes}_{jk} = \beta_0 + \beta_1\,\text{age}_{jk} + \beta_2\,\text{FWD}_{jk}
++ \beta_3\,\text{GK}_{jk} + \beta_4\,\text{MID}_{jk} + \beta_5\,\text{load}_{jk}
++ b_j + \varepsilon_{jk},
+\]
+with $b_j \sim N(0, \sigma_b^2)$ and $\varepsilon_{jk} \sim N(0, \sigma^2)$, and
+defenders as the baseline. Because the club effect is small, an ordinary linear
+model gives almost the same estimates (goalkeepers $+578$ vs $+580$), but the
+mixed model shows how much clubs differ.
+
+\textbf{Goodness of fit.} The residuals showed no pattern against the fitted
+values, their Q-Q plot was close to a straight line, and their spread was similar
+for each position (SD 517 to 633 minutes). A Q-Q plot of the club effects
+(Figure~\ref{fig:qq3}) was also close to the line. The 16 players at the 3960-minute cap (12 goalkeepers) have positive
+residuals, but fitted values only reach about 3600, so this affects few players.
+
+\textbf{Results.} At training load 3, a typical goalkeeper plays about 3280 minutes a season, a defender 2700, a midfielder 2380 and a forward 2080. Each
+extra point of training load goes with about 140 more minutes (Table~\ref{tab:q3}). Age shows no
+clear association with minutes: even a 10-year gap changes expected minutes by less than about
+135 (Figure~\ref{fig:mins}). Clubs explain only about 2\% of the variation.
+
+\begin{center}
+\captionsetup{font=small}
+\begin{minipage}[c]{0.43\textwidth}\centering
+\captionof{table}{Final Q3 model, minutes per season (Wald 95\% CIs). A CI that includes 0 means no clear effect.}\label{tab:q3}
+\footnotesize
+\begin{tabular}{@{}lc@{}}
+\toprule
+Effect & Estimate (95\% CI) \\
+\midrule
+Goalkeeper vs defender         & $+580$ ($+409$, $+751$) \\
+Midfielder vs defender         & $-322$ ($-437$, $-206$) \\
+Forward vs defender            & $-621$ ($-750$, $-491$) \\
++1 point of training load      & $+141$ ($+93$, $+189$) \\
++1 year of age                 & $-1.2$ ($-13.5$, $+11.2$) \\
+Club SD / residual SD & 85 / 599 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.19\textwidth}\centering
+\includegraphics[width=\linewidth]{fig_club_effects.png}
+\captionof{figure}{Q-Q plot of the club effects.}\label{fig:qq3}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.33\textwidth}\centering
+\includegraphics[width=\linewidth]{fig_minutes_age.png}
+\captionof{figure}{Minutes vs age; lines are fitted values for an average club at load 3.}\label{fig:mins}
+\end{minipage}
+\end{center}
+
+\textbf{Key message.} How much a player plays is linked to his position, not his
+age. Forwards play the least, about seven full matches a season fewer than
+defenders, probably because they are substituted more often, so the squad needs the most
+cover up front. Older players get just as many minutes as younger ones, so age
+alone shouldn't decide squad selection. Players who train harder also play
+more, though that may simply be because regular starters train more. Ashford's
+use of players is typical of the league (32 minutes above an average club).
+
+\textbf{Limitations.} The 3960-minute cap isn't allowed for in a normal model,
+and the data are observational, so these are associations, not causes.
+
+
+
+\end{document}
