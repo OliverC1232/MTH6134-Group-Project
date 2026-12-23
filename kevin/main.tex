@@ -1,0 +1,122 @@
+\documentclass[9pt,a4paper]{article}
+
+\usepackage[margin=1.35cm]{geometry}
+\usepackage{graphicx}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{microtype}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.95}
+\setlist{nosep,leftmargin=*}
+\titlespacing*{\section}{0pt}{5pt}{2pt}
+\titlespacing*{\subsection}{0pt}{3pt}{1pt}
+\pagestyle{empty}
+
+\begin{document}
+
+\section*{Q2: What are the key factors affecting a player's risk of injury?}
+
+\textbf{Model type and selection.}
+Since injury status is binary (injured or not injured), a binomial GLM with a logit link (logistic regression) was used. The initial model included age, minutes played, training load, previous injuries, BMI and position. Backward elimination using change-in-deviance tests removed minutes played ($p=0.96$), BMI ($p=0.58$) and position ($p=0.43$). Age, training load and previous injuries were retained (all $p<0.004$). Of the two-way interactions considered, only age $\times$ training load was significant ($p<0.001$). Adding it reduced AIC from 547.3 to 535.3. Adding position and position $\times$ training load did not improve the model ($p=0.47$ and $p=0.78$).
+
+The final model was:
+\[
+\operatorname{logit}(\pi_i)=\beta_0+\beta_1 Age_i+
+\beta_2 Load_i+\beta_3(Age_i Load_i)+\beta_4 Prev_i.
+\]
+
+\textbf{Goodness of fit.}
+A binned residual plot was used because the usual residual-deviance chi-squared approximation is unsuitable for ungrouped binary data. One of 20 bins fell outside the approximate 95\% bands in the final model, compared with three before including the interaction. No Cook's distance exceeded 0.035, and sensitivity checks did not change the direction or significance of the coefficients.
+
+\textbf{Contingency and log-linear analysis.}
+A chi-squared test found no significant association between position and current injury status ($\chi^2=4.379$, $df=3$, $p=0.2233$). Observed injury proportions ranged from 15.74\% among defenders to 27.42\% among goalkeepers.
+
+Previous injury history was strongly associated with current injury status ($\chi^2=21.129$, $df=1$, $p=4.294\times10^{-6}$). The current injury rate was 25.54\% among players with previous injuries, compared with 10.85\% among those without. Position-specific tests were significant for defenders ($p=0.0104$), forwards ($p=0.0249$) and midfielders ($p=0.0002$), but not goalkeepers ($p=0.5497$).
+
+A log-linear analysis of injury history, current injury and position found no evidence that a three-way interaction was needed ($p=0.4973$). The association between previous injury history and current injury remained significant ($p=7.6\times10^{-7}$). Removing the history-by-position interaction did not significantly worsen fit ($p=0.1856$). The final model had residual deviance 12.92 on 9 degrees of freedom ($p=0.1663$), indicating no evidence of lack of fit.
+
+\begin{table}[!ht]
+\centering
+\scriptsize
+\caption{Chi-squared tests of association for injury risk.}
+\label{tab:q2_chisq}
+\begin{tabular}{lccc}
+\hline
+Association & $\chi^2$ & df & p-value \\
+\hline
+Position and injury status & 4.379 & 3 & 0.2233 \\
+Previous injury and current injury & 21.129 & 1 & $<0.001$ \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.85\columnwidth]
+{fig2_previous_injuries.pdf}
+\caption{Distribution of previous injuries by current season injury status.}
+\label{fig:q2_previous_injuries}
+\end{figure}
+
+\textbf{Results and conclusion.}
+Previous injury history was an important predictor: each additional previous injury was associated with 1.69 times the odds of current injury (95\% CI: 1.41--2.03), holding other variables constant. The effect of training load depended on age, with the estimated odds ratio per additional load point given by
+\[
+\exp(-2.566+0.111\,Age).
+\]
+For example, this was approximately 0.71 at age 20, 2.17 at age 30 and 3.78 at age 35. Position did not add significant explanatory power after accounting for the other predictors. The results suggest that injury prevention should pay particular attention to previous injuries and training loads among older players. These are associations, not evidence of causation.
+
+\section*{Q3: How does a player's age and position affect the number of minutes they play?}
+
+\textbf{Model type and selection.}
+Minutes played is a continuous response, so multiple linear regression was used. An initial model included age and position, with defenders as the reference category. Training load was subsequently added. This improved AIC from 9742.05 to 9709.70; a nested model comparison gave $F=34.985$ ($p=5.52\times10^{-9}$). An age-by-position interaction did not improve fit ($p=0.8716$), so the final additive model was:
+\[
+Minutes_i=\beta_0+\beta_1 Age_i+
+\beta_2 Position_i+\beta_3 Load_i+\varepsilon_i.
+\]
+
+\textbf{Goodness of fit.}
+The final model had $R^2=0.2801$ and adjusted $R^2=0.2743$, explaining approximately 28\% of the variation in playing time. Residual diagnostic plots and influence measures were examined. Maximum Cook's distance was approximately 0.027. Excluding the observation with the largest negative studentised residual did not materially change the conclusions.
+
+\textbf{Contingency-table analysis.}
+Playing time and age were divided into low, medium and high categories; training load was grouped into five levels. Position was significantly associated with playing-time category ($\chi^2=140.24$, $df=6$, $p<0.001$). In particular, 85.48\% of goalkeepers were in the high playing-time category, compared with 9.56\% of forwards; 54.41\% of forwards were in the low category.
+
+Age group was not significantly associated with playing-time category ($\chi^2=3.1904$, $df=4$, $p=0.5265$). Training load was significantly associated with playing-time category ($\chi^2=19.193$, $df=8$, $p=0.01386$). The proportion in the high category increased from 15.00\% for very low training load to 45.71\% for very high training load. All three tables had minimum expected frequencies above five.
+
+\begin{table}[!ht]
+\centering
+\scriptsize
+\caption{Chi-squared tests of association for playing-time categories.}
+\label{tab:q3_chisq}
+\begin{tabular}{lccc}
+\hline
+Association & $\chi^2$ & df & p-value \\
+\hline
+Position and playing time & 140.24 & 6 & $<0.001$ \\
+Age group and playing time & 3.190 & 4 & 0.5265 \\
+Training load and playing time & 19.193 & 8 & 0.0139 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.78\columnwidth]
+{fig3_regression_predictions.pdf}
+\caption{Predicted mean playing time by training load and position,
+with pointwise 95\% confidence intervals. Age is held at its mean.}
+\label{fig:q3_predictions}
+\end{figure}
+
+\textbf{Results and conclusion.}
+Age was not a significant predictor in the final regression model (estimate $=-1.55$ minutes per year, $p=0.806$). Position was significant: goalkeepers were predicted to play more minutes than defenders, while forwards and midfielders were predicted to play fewer. Training load was positively associated with playing time, with an estimated increase of 143.92 minutes per load point (95\% CI: 96.13--191.70, $p<0.001$), holding other variables constant.
+
+Overall, playing position and training load were associated with playing time, whereas age was not. The model explains around 28\% of the variation, indicating that other factors also influence player participation. The contingency-table results broadly support the regression findings, although categorising continuous variables loses information. Neither analysis establishes causation.
+
+\end{document}
