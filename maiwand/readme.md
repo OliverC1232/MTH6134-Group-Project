@@ -1,55 +1,45 @@
-# Maiwand – Poisson GLMs (Q2 and Q3)
+# Maiwand
 
-My main part of the project is the **Poisson** analysis for **Q2** (injury risk and the position–load link) and **Q3** (playing time by position and age group). The full write-up is `q2_q3_poisson.pdf`, set out in the template from the main README (model type, model selection, goodness of fit, results, key message).
+I did the Poisson models for Q2 (injuries) and Q3 (playing time), write up in q2_q3_poisson.pdf. Before we split the questions by method I also did Q1 goals and a linear model for Q3, those are in q1_q3_maiwand.pdf (the linear model is used as a comparison for Q3).
 
-Run the R scripts with `league_players.csv` in the working directory.
+Scripts need league_players.csv (and ashford_matches.csv for poisson_goals.R) in the working directory.
 
 ## Files
 
-| File | What it is |
-|---|---|
-| `q2_q3_poisson.pdf` / `.tex` | Write-up for Q2 and Q3 (Poisson) |
-| `poisson_injury.R` | Q2 code: injury rate model and log-linear models for position × load |
-| `poisson_minutes.R` | Q3 code: Poisson / quasi-Poisson model for minutes played |
-| `fig_injury_model.png` | Q2 Figure 1: predicted injury risk, and training load by position |
-| `fig_injury_diagnostics.png` | Q2 residuals, Q-Q plot and Cook's distance |
-| `fig_minutes_poisson.png` | Q3 Figure 2: fitted minutes by position and load, and the variance check |
-| `fig_minutes_poisson_diagnostics.png` | Q3 residuals (ordinary Poisson against quasi-Poisson), Q-Q plot and Cook's distance |
+- q2_q3_poisson.pdf / .tex - Q2 and Q3 write up
+- poisson_injury.R, fig_injury_model.png, fig_injury_diagnostics.png - Q2
+- poisson_minutes.R, fig_minutes_poisson.png, fig_minutes_poisson_diagnostics.png - Q3
+- q1_q3_maiwand.pdf / .tex, poisson_goals.R, playing_time.R and the other figures - earlier work
 
-Earlier work, kept for comparison:
+## Q2 - injury risk
 
-| File | What it is |
-|---|---|
-| `q1_q3_maiwand.pdf` / `.tex` | Q1 goals (Poisson GLMs) and Q3 minutes (normal linear model) |
-| `poisson_goals.R`, `fig3_fitted_curves.png` | Q1 code and figure |
-| `playing_time.R`, `fig_minutes_boxplots.png`, `fig_minutes_diagnostics.png` | Q3 linear model code and figures |
+What I did
+- Grouped players by age group, training load and previous injuries and fitted a Poisson GLM for number injured with offset log(number of players). Injured is 0/1 so the deviance and residuals are useless unless you group, and the offset means the results are relative risks.
+- Used players as the exposure, not minutes, because the log(minutes) coefficient CI (-0.43, 0.81) doesn't include 1.
+- Started with all two-way interactions and removed terms with LRTs and AIC.
 
-## Q2 – Injury risk and training load
+Final model: log(mu) = log(n) + b0 + b1 A22 + b2 A26 + b3 A30 + b4 Load + b5 Prev
 
-**Part A: injury.** Players grouped by age group, training load and previous injuries; Poisson GLM for the number injured with offset log(number of players), so exp(β) is a relative risk.
+- previous injuries RR 1.47 (1.27, 1.70), age 30+ RR 2.28 (1.23, 4.40), training load RR 1.28 (1.06, 1.54)
+- position, BMI and minutes not significant
 
-log μ = log n + β0 + β1 A22 + β2 A26 + β3 A30 + β4 Load + β5 Prev
+What I didn't do
+- Didn't keep the age x load interaction. It's not significant with age groups (p = 0.12) and with exact ages Poisson gives risks above 1. The load effect is still only there for 26+, same as the logistic models, so that part is better left to them.
+- No quasi-Poisson, dispersion is 0.74 so no overdispersion.
 
-- Previous injuries: RR 1.47 (1.27, 1.70) per injury
-- Training load: RR 1.28 (1.06, 1.54) per level
-- Age 30+: RR 2.28 (1.23, 4.40) against 17–21
-- Load effect within age groups: 1.03 (17–21), 0.95 (22–25), 1.57 (26–29), 1.52 (30+), the same pattern as the logistic models' age × load interaction (the Poisson model can't fit that interaction reliably, because it predicts risks above 1)
-- Position, BMI and minutes not needed (p > 0.5)
-- Deviance 59.1 on 72 df, dispersion 0.74; a binomial GLM keeps the same terms
+Position vs load: log-linear model, independence p = 0.040 but two expected counts under 5, so I merged loads 1 and 2, then p = 0.10. So at most a weak link.
 
-**Part B: position × load.** Log-linear (Poisson) model for the 4 × 5 table. Independence: p = 0.040, but two expected counts are below 5; with loads 1–2 merged, p = 0.10. Injury is independent of position given load (p = 0.75).
+## Q3 - playing time
 
-**Key message:** injury history, age 30+ and, for players aged 26 and over, high training load go with higher injury risk. Position is not linked to injury, directly or through training load.
+What I did
+- Poisson GLM for minutes with position, age group and training load. It was very overdispersed (phi about 150) so I used quasi-Poisson with F-tests, otherwise even age looks significant.
 
-## Q3 – Playing time
+Final model: log(mu) = b0 + b1 GK + b2 MID + b3 FWD + b4 load
 
-Ordinary Poisson is badly overdispersed (deviance 95,966 on 612 df, φ ≈ 150), so we use quasi-Poisson with F-tests.
+- goalkeepers 1.21 (1.14, 1.28), midfielders 0.88 (0.84, 0.92), forwards 0.77 (0.73, 0.82) times defenders' minutes, load 1.058 per level
+- age group not significant (p = 0.37), no position x age interaction (p = 0.85)
 
-log μ = β0 + β1 GK + β2 MID + β3 FWD + β4 load,  Var(Y) = φμ
-
-- Goalkeepers 1.21 (1.14, 1.28), midfielders 0.88 (0.84, 0.92), forwards 0.77 (0.73, 0.82) times defenders' minutes
-- Training load: 1.058 (1.038, 1.078) per level
-- Age group not needed (F = 1.06, p = 0.37), and no position × age interaction (p = 0.85)
-- Same conclusions from a negative binomial GLM and from the linear model
-
-**Key message:** playing time depends on position and training load, not on age.
+What I didn't do
+- No AIC, it doesn't exist for quasi-Poisson.
+- Didn't use negative binomial as the final model because the variance doesn't grow with the mean, but checked it and it gives the same answer.
+- Didn't include club, that's in Chamath's mixed model.
