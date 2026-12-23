@@ -21,11 +21,15 @@ table(pl$position[pl$minutes_played == 3960])   # mostly goalkeepers
 
 # Figure - minutes by position and by age group
 png("fig_minutes_boxplots.png", width = 1600, height = 700, res = 200)
-par(mfrow = c(1, 2))
+par(mfrow = c(1, 2), las = 1, mar = c(5, 5.5, 4, 1))      # horizontal axis labels
 boxplot(minutes_played ~ position, data = pl, col = "lightblue",
-        xlab = "Position", ylab = "Minutes played", main = "By position")
+        xlab = "Position", ylab = "", main = "By position")
+title(ylab = "Minutes played", line = 4)
+abline(h = 3960, lty = 3)                          # the 3960-minute maximum
 boxplot(minutes_played ~ age_grp, data = pl, col = "lightblue",
-        xlab = "Age group", ylab = "Minutes played", main = "By age group")
+        xlab = "Age group", ylab = "", main = "By age group")
+title(ylab = "Minutes played", line = 4)
+abline(h = 3960, lty = 3)                          # the 3960-minute maximum
 dev.off()
 
 
@@ -40,17 +44,24 @@ MP.lm <- lm(minutes_played ~ position + training_load, data = pl)
 anova(MP.lm, MP.add)               # F-test for age group
 drop1(MP.lm, test = "F")          # position and load both kept in the final model
 # age as a straight line instead of groups gives the same answer
-drop1(lm(minutes_played ~ position + age + training_load, data = pl), test = "F")
+MP.age <- lm(minutes_played ~ position + age + training_load, data = pl)
+drop1(MP.age, test = "F")
+AIC(MP.int, MP.add, MP.age, MP.lm)      # final model has the lowest AIC
 
 # 3 Results
 summary(MP.lm)
 cbind(est = coef(MP.lm), confint(MP.lm))
+summary(MP.lm)$sigma                     # residual standard deviation
+# expected minutes for each position at training load 3
+predict(MP.lm, newdata = data.frame(position = factor(levels(pl$position), levels = levels(pl$position)),
+                                    training_load = 3))
 
 
 # 4 Fit and diagnostics
 n <- nrow(pl)
 p <- length(coef(MP.lm))
 sum(abs(rstandard(MP.lm)) > 2)
+tapply(residuals(MP.lm), pl$position, sd)    # residual spread by position
 which(hatvalues(MP.lm) > 2 * p / n)           # these are the goalkeepers (smallest group)
 max(cooks.distance(MP.lm)); 8 / (n - 2 * p)
 big.cd <- which(cooks.distance(MP.lm) > 8 / (n - 2 * p))
@@ -73,6 +84,7 @@ qqline(rstandard(MP.lm))
 plot(cooks.distance(MP.lm), type = "h", xlab = "Player", ylab = "Cook's distance",
      main = "Cook's distance")
 abline(h = 8 / (n - 2 * p), lty = 2)
+text(big.cd, cooks.distance(MP.lm)[big.cd], labels = big.cd, pos = 4, cex = 0.8)   # players above the guide
 dev.off()
 
 
