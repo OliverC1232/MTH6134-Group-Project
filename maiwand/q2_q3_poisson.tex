@@ -1,0 +1,112 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{float}
+\captionsetup{labelfont=bf}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\section*{Q2: Injury risk, training load and position (Poisson GLMs)}
+
+\emph{What are the key factors affecting a player's risk of injury, and could this be explained by a link between position and training load?} We answer both parts with Poisson GLMs with a log link, alongside the group's logistic models for the same question.
+
+\subsection*{Part A: Which factors are linked to injury?}
+
+\textbf{Model type.} 115 of the 620 players (18.5\%) were injured during the season. Injury is recorded as yes/no, and for 0/1 data the deviance and residuals say nothing about fit, so we grouped players with the same age group, training load and number of previous injuries (78 groups, median 5 players) and modelled the number injured in each group as Poisson, with $\log(\text{number of players})$ as an offset. The model is then for the injury rate per player, and $\exp(\beta)$ is a rate ratio, which here is the relative risk (for example ``1.5 times as likely to be injured''). We also considered minutes played as the exposure, but when $\log(\text{minutes})$ is added as a covariate its 95\% CI is $(-0.43, 0.81)$, which includes 0 but not 1, so the risk does not grow in proportion to minutes and we use players instead. Age is grouped as in Q3 (17--21, 22--25, 26--29, 30+).
+
+\textbf{Model selection.} Starting from age group, training load, previous injuries and all two-way interactions, we removed terms using likelihood ratio tests and compared AIC. None of the interactions is needed (together $\Delta D = 8.80$ on 7 df, $p = 0.27$; AIC 208.6 to 203.4), but all three main effects are: age group ($\Delta D = 13.6$ on 3 df, $p = 0.003$), training load ($\Delta D = 6.88$, $p = 0.009$) and previous injuries ($\Delta D = 25.2$, $p < 0.001$). Treating load and previous injuries as factors instead of straight lines does not improve the fit ($p = 0.35$ and $0.81$, both with higher AIC). Position ($p = 0.53$), BMI ($p = 0.57$) and minutes played ($p = 0.64$) add nothing. The age $\times$ load interaction on its own is not significant here ($\Delta D = 5.89$ on 3 df, $p = 0.12$), but fitting a separate load effect in each age group shows the same pattern as the group's logistic models: per extra level of load the risk changes by a factor of 1.03 (0.60, 1.74) for ages 17--21 and 0.95 (0.67, 1.35) for 22--25, against 1.57 (1.15, 2.17) for 26--29 and 1.52 (1.04, 2.23) for 30+. The logistic models, which use exact ages, find this interaction clearly. Our Poisson model cannot include it reliably, because with exact ages it predicts a risk above 1 for four players. The final Poisson model is therefore
+\[
+\log \mu_j = \log n_j + \beta_0 + \beta_1\,\mathrm{A22}_j + \beta_2\,\mathrm{A26}_j + \beta_3\,\mathrm{A30}_j + \beta_4\,\mathrm{Load}_j + \beta_5\,\mathrm{Prev}_j ,
+\]
+where $\mu_j$ is the expected number injured in group $j$, $n_j$ is the number of players in it, $\mathrm{A22}_j$, $\mathrm{A26}_j$ and $\mathrm{A30}_j$ are 0/1 indicators for the 22--25, 26--29 and 30+ age groups (17--21 is the baseline), $\mathrm{Load}_j$ is training load (1--5) and $\mathrm{Prev}_j$ is the number of injuries in the previous three seasons (0--4).
+
+\textbf{Goodness of fit.} The residual deviance is 59.1 on 72 df ($p = 0.86$), but every group has a fitted count below 5, so this test is only a rough guide. The dispersion estimate is 0.74. A value below 1 is expected here because each player can only be injured or not, so the variance is smaller than Poisson and the confidence intervals are, if anything, slightly too wide. Two of the 78 standardised deviance residuals are beyond $\pm 2$, about what we would expect by chance. Four small groups have leverage above $2p/n = 0.15$ (largest 0.18), but none is influential: no group is above the Cook's distance guide of $8/(n-2p) = 0.12$ (largest 0.116). The fitted risks for the groups in the data range from 0.05 to 0.86, so they all stay below 1. A binomial (logistic) GLM fitted to the same groups keeps the same three terms (all $p < 0.01$). Diagnostic plots are in \texttt{fig\_injury\_diagnostics.png}.
+
+\begin{table}[H]
+\centering
+\caption{Rate ratios (relative risks of injury) with 95\% profile likelihood confidence intervals.}
+\begin{tabular}{lc}
+\toprule
+Effect & Rate ratio (95\% CI) \\
+\midrule
+Age 22--25 (vs 17--21) & 0.85 (0.47, 1.62) \\
+Age 26--29 (vs 17--21) & 1.21 (0.68, 2.27) \\
+Age 30+ (vs 17--21) & 2.28 (1.23, 4.40) \\
+Training load (+1 level) & 1.28 (1.06, 1.54) \\
+Previous injuries (+1) & 1.47 (1.27, 1.70) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Results.} Each previous injury multiplies the risk of injury by about 1.5 (Table~1). Players aged 30+ are about twice as likely to be injured as players aged 17--21, while the three younger groups are similar. Each extra level of training load multiplies the risk by about 1.3 on average, but as shown above this effect comes from players aged 26 and over. For example, a 22--25 year old on load 3 has a predicted risk of 8\% with no previous injuries, rising to 37\% with four (Figure~1, left). These relative risks are smaller than the odds ratios in the logistic models (for example 1.47 against 1.69 for previous injuries) because they are on a different scale, not because the models disagree.
+
+\textbf{Key message.} Injury history is the strongest warning sign, followed by age 30+ and, for players aged 26 and over, high training load. Position, BMI and minutes played are not linked to injury once these are taken into account. This agrees with the logistic models, and the Poisson model adds risks that are easy to explain, such as ``1.5 times as likely to be injured''.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_injury_model.png}
+\caption{Left: proportion of all players injured by number of previous injuries (point size shows the number of players), with fitted risks for each age group at training load 3. Right: share of each position at each training load (loads 1 and 2 merged).}
+\end{figure}
+
+\subsection*{Part B: Is position linked to training load?}
+
+\textbf{Model type.} We count the players at each position and training load (a $4 \times 5$ table) and fit a Poisson log-linear model. Position and load are independent if the model $\log \mu_{rc} = \lambda + \alpha_r + \beta_c$ (position effect $\alpha_r$ plus load effect $\beta_c$, no interaction) fits the table, and the deviance of this model tests that.
+
+\textbf{Model selection and fit.} The independence model has deviance 21.7 on 12 df ($p = 0.040$), and the Pearson $\chi^2$ test of association agrees ($X^2 = 21.9$, $p = 0.039$). However, two expected counts are below 5 (goalkeepers on load 1: 2.0, forwards on load 1: 4.4), so we merged loads 1 and 2. All expected counts are then at least 7, and the independence model fits (deviance 14.6 on 9 df, $p = 0.10$; $X^2 = 14.8$, $p = 0.097$), so we keep it. Only two standardised residuals are beyond $\pm 2$: more defenders than expected are on loads 1--2 (2.39), and more forwards than expected are on load 3 (2.23). Adding injury to make a three-way table, the model in which injury is independent of position given training load fits ($\Delta D = 8.38$ on 12 df against the saturated model, $p = 0.75$), although 6 of its 32 fitted counts are below 5.
+
+\textbf{Results and key message.} The average load is similar for every position (3.10 for defenders to 3.42 for goalkeepers), and Figure~1 (right) shows a similar spread of loads within each position. There is at most weak evidence that position and training load are linked, and the borderline result with the full table rests on a few small counts. Together with Part A, this means position is not linked to injury risk, either directly or through training load.
+
+\textbf{Limitations.} These are associations from one simulated season, not causes. The injury variable is yes/no, so a Poisson model can predict risks above 1: a player aged 30+ on load 4 with four previous injuries would get 1.27, though no such player exists. For the same reason it cannot fit the age $\times$ load interaction reliably (with exact ages, $p = 0.004$, but four fitted risks are above 1), so for that question the logistic model is the better tool. Players are also grouped within 24 clubs, which these models ignore.
+
+\clearpage
+
+\section*{Q3: Position, age and minutes played (Poisson GLM)}
+
+\emph{Does playing time vary across positions and age groups?}
+
+\textbf{Model type.} Minutes played is a count, so we fit a Poisson GLM with a log link, where $\exp(\beta)$ is the ratio of expected minutes (for example 20\% more). Age is grouped as in Q2, and training load is included because it is strongly related to minutes. However, the variance of minutes (504{,}154) is about 200 times the mean (2540), much more than the Poisson model allows. An ordinary Poisson fit has deviance 95{,}966 on 612 df and a dispersion estimate of 150, and with the dispersion fixed at 1 every term, including age group, looks highly significant ($p < 0.001$). We therefore estimate the dispersion $\phi$ (quasi-Poisson, $\mathrm{Var}(Y_i) = \phi\,\mu_i$) and use F-tests, which make the standard errors about $\sqrt{150} \approx 12$ times larger.
+
+\textbf{Model selection.} Starting from position, age group, their interaction and training load, we removed terms using F-tests for nested models. The position $\times$ age group interaction is not needed ($F = 0.53$ on 9 and 603 df, $p = 0.85$), and neither is age group ($F = 1.06$ on 3 and 612 df, $p = 0.37$). Age in years as a straight line ($p = 0.79$) or a curve ($p = 0.29$) gives the same answer. Position ($F = 59.6$) and training load ($F = 32.1$) are both kept ($p < 0.001$), and a straight line in load is enough ($p = 0.70$ against load as a factor). AIC is not available for quasi-Poisson models, so selection is by F-tests only. The final model is
+\[
+\log \mu_i = \beta_0 + \beta_1\,\mathrm{GK}_i + \beta_2\,\mathrm{MID}_i + \beta_3\,\mathrm{FWD}_i + \beta_4\,\mathrm{load}_i , \qquad \mathrm{Var}(Y_i) = \phi\,\mu_i ,
+\]
+where $\mu_i$ is the expected minutes for player $i$, and $\mathrm{GK}_i$, $\mathrm{MID}_i$ and $\mathrm{FWD}_i$ are 0/1 indicators of position, with defenders as the baseline. The estimated dispersion is $\hat\phi = 150$.
+
+\textbf{Goodness of fit.} The quasi-Poisson model assumes the variance is proportional to the mean. Splitting the players into five equal groups by fitted value, the residual variance stays roughly constant (about 290{,}000 to 430{,}000) rather than increasing with the mean, so the variance-to-mean ratio falls from 177 to 88 (Figure~2, right). This assumption therefore fits only roughly, and the constant variance of the linear model in \texttt{playing\_time.R} fits about as well. 30 of the 620 standardised deviance residuals (4.8\%) are beyond $\pm 2$, and the Q-Q plot is close to a straight line apart from a few players with very few minutes. The 62 goalkeepers have leverage above $2p/n = 0.016$, simply because they are the smallest group. Seven players are above the Cook's distance guide of $8/(n-2p) = 0.013$ (largest 0.029), but removing them barely changes the estimates (load 1.049 instead of 1.058). Refitting without the 16 players on the 3960-minute maximum (12 of them goalkeepers) reduces the goalkeeper ratio to 1.16 (1.09, 1.24), but the conclusions stay the same. Diagnostic plots are in \texttt{fig\_minutes\_poisson\_diagnostics.png}. All fitted values (1856 to 3640) are below the maximum. A negative binomial GLM, the other standard model for overdispersed counts, fits far better than the ordinary Poisson (AIC 9824 against 101{,}953) and gives the same conclusions: age group is not needed ($p = 0.32$) and the ratios are almost identical (goalkeepers 1.21, forwards 0.77).
+
+\begin{table}[H]
+\centering
+\caption{Ratios of expected minutes with 95\% confidence intervals.}
+\begin{tabular}{lc}
+\toprule
+Effect & Ratio (95\% CI) \\
+\midrule
+Goalkeeper vs defender & 1.21 (1.14, 1.28) \\
+Midfielder vs defender & 0.88 (0.84, 0.92) \\
+Forward vs defender & 0.77 (0.73, 0.82) \\
+Training load (+1 level) & 1.058 (1.038, 1.078) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_minutes_poisson.png}
+\caption{Left: mean minutes by training load for each position (points), with the fitted curves. The dotted line marks the 3960-minute maximum. Right: residual variance against fitted mean for five groups of 124 players, with the quasi-Poisson assumption (dashed) and constant variance (dotted).}
+\end{figure}
+
+\textbf{Results.} Compared with defenders, goalkeepers play about 21\% more minutes, midfielders 12\% fewer and forwards 23\% fewer, and each extra level of training load goes with about 6\% more minutes (Table~2). At load 3 the expected minutes are 3252 for goalkeepers, 2692 for defenders, 2373 for midfielders and 2077 for forwards, almost the same as the linear model (3275, 2697, 2375 and 2075). Age group makes no difference: the group means range only from 2469 (26--29) to 2612 (30+).
+
+\textbf{Key message.} Playing time depends on position and training load, not on age. Goalkeepers play the most and forwards the least, and there is no evidence that this pattern differs between age groups. The Poisson and linear models give the same answer, and the Poisson version expresses the differences as percentages.
+
+\textbf{Limitations.} The variance assumption fits only roughly, and 16 players sit on the 3960-minute maximum (mostly goalkeepers), which a Poisson model does not allow for. Players are grouped within 24 clubs, and these are associations from one season.
+
+\end{document}
+
