@@ -1,0 +1,224 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage[font=normalsize,labelfont=bf,skip=3pt]{caption}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{graphicx} % Required for inserting images
+
+
+\newcommand{\studentname}{Group M}
+\newcommand{\reportdate}{[Date]}
+ 
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small \studentname}
+\fancyhead[C]{\small MTH6134 Group Project Report}
+\fancyhead[R]{\small \reportdate}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+ 
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{5pt}{2pt}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+\setlength{\parskip}{2pt}
+\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{6pt}
+\setlength{\floatsep}{6pt}
+\setlength{\intextsep}{6pt}
+
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries MTH6134 Group Project Report}\\[3pt]
+Group Members: [...]
+
+\end{center}
+
+\vspace{-6pt}
+
+% Q1 combined section: replaces everything from \section{Q1: ...} up to \section{Q2: ...}
+% Uses only packages already loaded in the report (amsmath, booktabs).
+
+\section{Q1: How do home/away conditions and the strength of opponent affect the number of goals Ashford United score/concede?}\label{sec:q1}
+
+\subsection*{Models}
+We answer this question in two steps: how venue and opponent strength relate to
+\emph{goals}, and whether those differences carry through to \emph{results}. Both
+steps use a generalised linear model with the same two covariates,
+\[
+g(\mu_i) = \beta_0 + \beta_1\,\mathrm{Home}_i + \beta_2\,\mathrm{rank}_i ,
+\]
+where $\mathrm{Home}_i = 1$ for a home match and 0 away, and $\mathrm{rank}_i$ is
+the opponent's final position (1 = strongest, 24 = weakest). Only the response
+distribution and the link function $g$ change.
+\begin{itemize}
+  \item \textbf{Goals (Poisson, log link).} Goals scored and goals conceded are
+  small counts, so each is modelled as Poisson with mean $\mu_i$. Here
+  $\exp(\beta)$ is a \emph{rate ratio}, the factor by which expected goals change.
+  \item \textbf{Results (binomial, logit link).} Whether Ashford won, and whether
+  they avoided defeat, are yes/no outcomes, so each is modelled by logistic
+  regression with $\mu_i$ the probability of ``yes''. Here $\exp(\beta)$ is an
+  \emph{odds ratio}.
+\end{itemize}
+
+\subsection*{Model selection}
+For all four responses we started with a venue $\times$ rank interaction and
+removed terms using change-in-deviance tests (Table~\ref{tab:q1}, upper part). No
+interaction was needed, so there is no evidence that the association with opponent
+strength differs between home and away. Venue and rank were then tested in turn.
+Rank was borderline for winning ($p = 0.059$), but we kept it so that venues are
+always compared at the same opponent strength.
+
+\begin{table}[!htb]
+\centering
+\caption{Q1 models. Upper: $p$-values from change-in-deviance tests (1 df each;
+main effects tested after dropping the interaction). Lower: final models, with
+profile 95\% confidence intervals.}
+\label{tab:q1}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Goals (Poisson)} & \multicolumn{2}{c}{Results (logistic)} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+ & Scored & Conceded & Win & Avoid defeat \\
+\midrule
+Venue $\times$ rank & 0.55  & 0.72  & 0.59  & 0.53 \\
+Venue               & 0.009 & 0.050 & 0.013 & 0.010 \\
+Opponent rank       & 0.004 & 0.027 & 0.059 & 0.004 \\
+\midrule
+ & \multicolumn{2}{c}{Rate ratio (95\% CI)} & \multicolumn{2}{c}{Odds ratio (95\% CI)} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Home vs away    & 2.00 (1.18, 3.49) & 0.52 (0.26, 1.00) & 4.89 (1.38, 19.9) & 7.47 (1.57, 49.5) \\
+One place lower & 1.06 (1.02, 1.10) & 0.95 (0.91, 0.99) & 1.09 (1.00, 1.21) & 1.18 (1.05, 1.36) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Goodness of fit}
+The residual deviances of the Poisson models (49.8 and 32.8 on 43 df; $p = 0.22$
+and $0.87$) show no lack of fit, although this is only a rough guide because all
+fitted means are below 5. The deviance is uninformative for yes/no responses, so
+for the logistic models we relied on Cook's distance, and no match exceeded the
+guide of $8/(n-2p) = 0.20$. In the goals-scored model one match did: the 8--0 home
+win over the bottom club (0.64). Without it, the scoring rate ratios fall to 1.71
+(0.98, 3.03) for venue and 1.03 (0.99, 1.08) for rank, and neither is significant
+at the 5\% level. The estimates in the other three models barely change.
+
+\subsection*{Results}
+\textbf{Ashford do better at home, in goals and in results.} Against an opponent of
+the same rank, expected goals scored are twice as high at home as away, and
+expected goals conceded about half as high, although the evidence for conceding is
+borderline ($p = 0.050$). The same pattern appears in results: the odds of winning are
+4.9 times higher at home, and the odds of avoiding defeat 7.5 times higher. Against
+a 12th-placed side, the estimated chance of avoiding defeat is 90\% at home (95\% CI
+70\% to 98\%) and 56\% away (33\% to 76\%).
+
+\textbf{Ashford also do better against weaker opponents.} For each place lower the
+opponent finished, expected goals scored are about 6\% higher, expected goals
+conceded about 5\% lower, and the odds of avoiding defeat 18\% higher. The
+association with winning is in the same direction but less certain.
+
+\textbf{How certain is this?} The scoring estimates depend heavily on the 8--0 win.
+The logistic models do not, because a win counts the same whatever the margin, so
+they give separate support for a home advantage. With only 46 matches, however,
+their intervals are wide, and its size remains uncertain.
+
+\textbf{Answer.} Playing at home and facing a lower-ranked opponent are both
+associated with more goals scored, fewer conceded and better results.
+
+
+\section*{Q3: Age, position and minutes played (mixed model)}
+
+\textbf{Model type.} Minutes played in the season (105 to 3960) for all 620
+players is a continuous measurement, so we used a normal linear model. Players
+at the same club may share squad-rotation policies, so we added a random
+intercept for each of the 24 clubs, which gives a linear mixed model. Age (17 to
+36) was centred at 25.
+
+\textbf{Model selection.} Models were compared with LRTs on maximum likelihood
+(ML) fits, and the final estimates use REML. Position was strongly needed
+(LRT $= 175.7$ on 3 df, $p < 0.001$), but age was not ($p = 0.85$), even as a
+curve (age$^2$, $p = 0.11$) or for one position (age $\times$ position,
+$p = 0.85$). Of the other variables, training load improved the model
+($p < 0.001$), but previous injuries, BMI and injury status didn't ($p = 0.92$).
+Age was kept because the question asks about it. The club random effect was not
+significant (LRT $p = 0.18$, AIC 9709.9 vs 9709.7 without it), so there is no
+clear evidence that clubs differ. The final model, for player $k$ at club $j$, is
+\[
+\text{minutes}_{jk} = \beta_0 + \beta_1\,\text{age}_{jk} + \beta_2\,\text{FWD}_{jk}
++ \beta_3\,\text{GK}_{jk} + \beta_4\,\text{MID}_{jk} + \beta_5\,\text{load}_{jk}
++ b_j + \varepsilon_{jk},
+\]
+with $b_j \sim N(0, \sigma_b^2)$ and $\varepsilon_{jk} \sim N(0, \sigma^2)$, and
+defenders as the baseline. Because the club effect is small, an ordinary linear
+model gives almost the same estimates (goalkeepers $+578$ vs $+580$), but the
+mixed model shows how much clubs differ.
+
+\textbf{Goodness of fit.} The residuals showed no pattern against the fitted
+values, their Q-Q plot was close to a straight line, and their spread was similar
+for each position (SD 517 to 633 minutes). A Q-Q plot of the club effects
+%(Figure~\ref{fig:qq3}) was also close to the line. The 16 players at the 3960-minute cap (12 goalkeepers) have positive
+residuals, but fitted values only reach about 3600, so this affects few players.
+
+\textbf{Results.} At training load 3, a typical goalkeeper plays about 3280 minutes a season, a defender 2700, a midfielder 2380 and a forward 2080. Each
+extra point of training load goes with about 140 more minutes (Table~\ref{tab:q3}). Age shows no
+clear association with minutes: even a 10-year gap changes expected minutes by less than about
+%135 (Figure~\ref{fig:mins}). Clubs explain only about 2\% of the variation.
+
+\begin{center}
+\captionsetup{font=small}
+\begin{minipage}[c]{0.43\textwidth}\centering
+%\captionof{table}{Final Q3 model, minutes per season (Wald 95\% CIs). A CI that includes 0 means no clear effect.}\label{tab:q3}
+\footnotesize
+\begin{tabular}{@{}lc@{}}
+\toprule
+Effect & Estimate (95\% CI) \\
+\midrule
+Goalkeeper vs defender         & $+580$ ($+409$, $+751$) \\
+Midfielder vs defender         & $-322$ ($-437$, $-206$) \\
+Forward vs defender            & $-621$ ($-750$, $-491$) \\
++1 point of training load      & $+141$ ($+93$, $+189$) \\
++1 year of age                 & $-1.2$ ($-13.5$, $+11.2$) \\
+Club SD / residual SD & 85 / 599 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.19\textwidth}\centering
+%\includegraphics[width=\linewidth]{fig_club_effects.png}
+%\captionof{figure}{Q-Q plot of the club effects.}\label{fig:qq3}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.33\textwidth}\centering
+%\includegraphics[width=\linewidth]{fig_minutes_age.png}
+%\captionof{figure}{Minutes vs age; lines are fitted values for an average club at load 3.}\label{fig:mins}
+\end{minipage}
+\end{center}
+
+\textbf{Key message.} How much a player plays is linked to his position, not his
+age. Forwards play the least, about seven full matches a season fewer than
+defenders, probably because they are substituted more often, so the squad needs the most
+cover up front. Older players get just as many minutes as younger ones, so age
+alone shouldn't decide squad selection. Players who train harder also play
+more, though that may simply be because regular starters train more. Ashford's
+use of players is typical of the league (32 minutes above an average club).
+
+\textbf{Limitations.} The 3960-minute cap isn't allowed for in a normal model,
+and the data are observational, so these are associations, not causes.
+
+
+
+
+
+
+
+\end{document}
