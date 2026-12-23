@@ -39,6 +39,7 @@ drop1(GS.glm, test = "Chisq")    # keep both main effects
 # check if rank needs a quadratic term
 GS.quad <- update(GS.glm, . ~ . + I(opponent_rank^2))
 anova(GS.glm, GS.quad, test = "Chisq")
+AIC(GS.int, GS.glm, GS.quad)    # quadratic lowers AIC slightly, see the check without the 8-0 below
 
 summary(GS.glm)
 
@@ -76,6 +77,10 @@ dev.off()
 GS.no8 <- update(GS.glm, data = matches[-win8, ])
 summary(GS.no8)
 drop1(GS.no8, test = "Chisq")
+# is the curved rank effect only there because of the 8-0?
+GS.quad.no8 <- update(GS.no8, . ~ . + I(opponent_rank^2))
+anova(GS.no8, GS.quad.no8, test = "Chisq")
+AIC(GS.no8, GS.quad.no8)
 
 # 5 Goals scored - results
 # rate ratios with 95% CIs
@@ -101,6 +106,7 @@ anova(GC.int, test = "Chisq")
 
 GC.glm <- glm(goals_conceded ~ home_away + opponent_rank, family = poisson, data = matches)
 drop1(GC.glm, test = "Chisq")
+AIC(GC.int, GC.glm)
 summary(GC.glm)    # note Wald p-value for home is 0.056 but LRT gives 0.0496
 
 pchisq(deviance(GC.glm), df.residual(GC.glm), lower.tail = FALSE)
@@ -110,6 +116,9 @@ which(cooks.distance(GC.glm) > 8 / (n - 2 * p))
 
 exp(cbind(RR = coef(GC.glm), confint(GC.glm)))
 exp(23 * c(coef(GC.glm)[3], confint(GC.glm)[3, ]))
+# expected goals conceded away to the champions and at home to the bottom club
+predict(GC.glm, newdata = data.frame(home_away = factor(c("Away", "Home"), levels = c("Away", "Home")),
+                                     opponent_rank = c(1, 24)), type = "response")
 
 # 7 Figures
 # Figure 3 - Figure 1 with the fitted Poisson curves added
