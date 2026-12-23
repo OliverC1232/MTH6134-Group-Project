@@ -1,0 +1,266 @@
+%% =============================================================================
+%% MTH6134 Group Report -- sections on (1) injury risk and (2) home advantage
+%% Both analyses use logistic regression. Figures in figures/ are produced by
+%% analysis_code.R (run it from the folder containing the two .csv files).
+%% To merge into the full report, copy everything between the two
+%% "SECTIONS START/END" markers; the preamble lists the packages they need.
+%% =============================================================================
+%%
+%% SUGGESTED TEXT FOR THE EXECUTIVE SUMMARY (one bullet per finding):
+%%  * Injury risk: Heavier training is linked to a much higher chance of injury
+%%    for older players, but not for younger ones. For a 30-year-old, each extra
+%%    level of training load multiplies the odds of injury by about 2.2 (95% CI
+%%    1.5 to 3.0); each previous injury multiplies the odds by about 1.7.
+%%  * Home advantage: Ashford are much harder to beat at home. Allowing for
+%%    opponent strength, the odds of avoiding defeat at home are about 7.5 times
+%%    those away (95% CI 1.4 to 40), and the advantage is the same against
+%%    strong and weak opponents.
+%%
+%% SUGGESTED POINTS FOR THE CONCLUSIONS / LIMITATIONS SECTION:
+%%  * Both analyses are observational: they show associations, not causes.
+%%  * The match analysis rests on 46 games, so effect sizes are uncertain.
+%% =============================================================================
+
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\captionsetup{font=small, labelfont=bf, skip=4pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\lstset{language=R, basicstyle=\ttfamily\scriptsize, breaklines=true,
+        commentstyle=\color{gray}, keywordstyle=\color{blue!60!black},
+        stringstyle=\color{green!40!black}, columns=fullflexible, frame=single}
+\newcommand{\OR}{\mathrm{OR}}
+
+\begin{document}
+
+%% ======================= SECTIONS START ======================================
+
+\section{Injury risk: does heavy training affect older players more?}
+
+\paragraph{Question.}
+\textit{Is a player's chance of injury linked to their training load, and does this
+depend on age, once injury history and other characteristics are allowed for?}
+Training load is the variable the club controls, so the answer is actionable.
+Ashford's 25 players are too few to model alone, so we used all 620 league players
+and then applied the model to Ashford.
+
+\paragraph{Data explored.}
+115 players (18.5\%) were injured. Candidate explanatory variables were position,
+age, minutes played, training load (1--5), previous injuries (0--4), BMI and club.
+Among players aged 29+, the injury rate rose from 12\% at loads 1--2 to 65\% at
+load 5; players aged 17--24 showed no rise (Figure~\ref{fig:injury}a). The rate
+also rose with previous injuries, from 11\% (none) to 43\% (four). Goalkeepers had
+a higher raw rate (27\% vs 16--19\%); BMI and minutes showed no clear pattern.
+Explanatory variables were only weakly correlated (at most 0.21).
+
+\paragraph{Modelling approach.}
+For a yes/no outcome we used \textbf{logistic regression}: a generalised linear
+model with Bernoulli response and logit link, $\log\{\pi/(1-\pi)\}=
+\mathbf{x}^T\boldsymbol\beta$, where $\pi$ is the probability of injury and
+$\pi/(1-\pi)$ the \emph{odds}. Effects are \textbf{odds ratios} (OR; 2 doubles the
+odds, 1 is no effect). Age and load were centred at 25 and 3, so main effects
+describe a typical player. Models were compared by \textbf{likelihood ratio tests}
+(LRTs: do extra terms improve the fit more than chance would?), which are more
+reliable than Wald tests for sparse data, and by AIC (lower is better). Main
+effects were always kept alongside their interactions.
+
+\paragraph{Model selection (Table~\ref{tab:injury}, left).}
+From all six variables (M1) we removed the weakest term at each step: minutes,
+BMI, then position. In M4, treating load or previous injuries as categories, a
+curved age effect, or club gave no improvement (so a league-wide model suits
+Ashford). Letting the load effect depend on age (an age $\times$ load
+\emph{interaction}) improved the fit markedly (LRT $=13.97$, 1 df, $p<0.001$; AIC
+down 12.0), giving M5. A load $\times$ previous-injuries interaction was
+borderline ($p=0.061$), so we kept the simpler M5.
+The final model is
+$\text{logit}(\hat\pi)=-2.238+0.074\,a+0.216\,\ell+0.526\,\text{prev}+0.111\,a\ell$,
+with $a=\text{age}-25$ and $\ell=\text{load}-3$.
+
+\begin{table}[!htb]
+\centering\footnotesize
+\caption{Injury models. Left: selection steps ($p$ from LRT against the model in
+brackets; bold = final). Right: final model M5, odds ratios with Wald 95\% CIs;
+derived rows give the load effect at other ages.}
+\label{tab:injury}
+\begin{minipage}[t]{0.43\linewidth}\vspace{0pt}\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Model & AIC & $p$ \\
+\midrule
+M0: intercept only            & 596.7 & -- \\
+M1: all six variables (M0)    & 554.2 & $<$0.001 \\
+M2: M1 $-$ minutes (M1)       & 552.2 & 0.964 \\
+M3: M2 $-$ BMI (M2)           & 550.5 & 0.582 \\
+M4: M3 $-$ position (M3)      & 547.3 & 0.433 \\
+\quad M4, load as factor      & 549.1 & 0.242 \\
+\quad M4, prev.\ inj.\ as factor & 552.5 & 0.861 \\
+\quad M4 + age$^2$            & 548.6 & 0.400 \\
+\quad M4 + club               & 572.4 & 0.588 \\
+\textbf{M5: M4 + age$\times$load} & \textbf{535.3} & $<$0.001 \\
+\quad M5 + load$\times$prev.\ inj. & 533.8 & 0.061 \\
+\quad M5 + age$\times$prev.\ inj.  & 537.0 & 0.562 \\
+\quad M5 + dropped variables  & 542.7 & 0.765 \\
+\quad M5 + club               & 560.1 & 0.570 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.55\linewidth}\vspace{0pt}\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Term & OR & 95\% CI & $p$ \\
+\midrule
+Age (per year), at load 3           & 1.08 & 1.01--1.14 & 0.019 \\
+Load (per level), at age 25         & 1.24 & 0.99--1.56 & 0.063 \\
+Previous injuries (per injury)      & 1.69 & 1.41--2.03 & $<$0.001 \\
+Age $\times$ load                   & 1.12 & 1.05--1.19 & $<$0.001 \\
+\midrule
+\textit{Derived:} load, at age 20   & 0.71 & 0.47--1.07 & 0.104 \\
+\textit{Derived:} load, at age 30   & 2.17 & 1.54--3.05 & $<$0.001 \\
+\textit{Derived:} load, at age 33   & 3.03 & 1.85--4.95 & $<$0.001 \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+\paragraph{Results.}
+Each previous injury multiplies the odds of injury by 1.69 (95\% CI 1.41--2.03).
+\textbf{Key finding:} the effect of load grows with age. One extra level of load
+multiplies the odds by 2.17 (1.54--3.05) at age 30 and 3.03 (1.85--4.95) at 33,
+but at age 20 the interval (0.47--1.07) includes 1: no evidence that load matters
+for younger players. A 30-year-old with no injury history has an estimated risk of
+13\% (9--19\%) at load 3 but 42\% (28--58\%) at load 5; a 20-year-old, 7\% and 4\%
+(Figure~\ref{fig:injury}b). \emph{For Ashford}, the model predicts 4.1 injuries
+against 4 observed. Its highest predicted risk is 41\% (31--52\%), a 29-year-old
+midfielder with three previous injuries at load 3, rising to 57\% at load 4.
+
+\begin{figure}[!htb]
+\centering
+%\includegraphics[width=\linewidth]{figures/injury.pdf}
+\caption{(a) Observed injury rate by load and age group (loads 1--2 combined).
+(b) Predicted probability of injury from M5 with 95\% confidence bands, no
+previous injuries. (c) Standardised deviance residuals, M5 fitted to grouped data.}
+\label{fig:injury}
+\end{figure}
+
+\paragraph{Model fit.}
+Residuals of individual yes/no outcomes are uninformative, so we refitted M5 to
+the 224 distinct age--load--history combinations (same estimates). The deviance,
+241.5 on 219 df ($p=0.14$), shows no lack of fit (approximate, with a median of 2
+players per combination); dispersion 1.23 is close to 1. Nine residuals (4\%)
+exceed 2, none exceeds 3, with no pattern (Figure~\ref{fig:injury}c). Removing the
+two combinations above the Cook's distance guideline $8/(n-2p)$ changes the
+interaction only from 0.111 to 0.098, and observed and predicted counts agree in
+all twelve groups of Figure~\ref{fig:injury}(a). \emph{Limitations:}
+observational data (association, not causation); timing and severity of injuries
+are ignored; load is a coarse score.
+
+%% -----------------------------------------------------------------------------
+
+\section{Home/Away: is Ashford harder to beat at home?}
+
+\paragraph{Question.}
+\textit{Does Ashford get better results at home than away, once opponent strength
+is allowed for, and does any home advantage depend on the opponent?} This
+team-level question complements the player analysis and tells the club where
+points are most reliably earned.
+
+\paragraph{Data explored.}
+We used all 46 of Ashford's matches (Ashford finished 9th). Each opponent was
+played once home and once away, so venues are compared against the same
+opponents. Ashford won 65\% of home games but 30\% away, avoided defeat in 87\% vs
+57\%, and took 50 points at home vs 27 away (Figure~\ref{fig:home}a). Results
+were also better against weaker teams.
+
+\paragraph{Modelling approach.}
+A model for three ordered outcomes (win/draw/loss) is beyond the methods used
+here, so we asked two yes/no questions: \emph{did Ashford win?} and \emph{did
+Ashford avoid defeat?} Each was modelled by logistic regression (Section~1) on
+venue and the opponent's final league position (centred at 12.5), with the same
+model sequence, LRTs and AIC for both.
+
+\paragraph{Model selection (Table~\ref{tab:home}, upper panel).}
+Venue alone (B) clearly helped for both outcomes. Opponent position (C) helped
+for avoiding defeat ($p=0.004$) and was borderline for winning ($p=0.059$, AIC
+lower); we kept it in both, as the question is about venue \emph{after allowing
+for} opponent strength. Given position, venue remained important ($p=0.013$,
+$p=0.010$). Letting home advantage vary with opponent position (D), a curved
+position effect (E) or three opponent groups (F, compared by AIC as it is not
+nested) did not help. Model C was chosen for both outcomes.
+
+\begin{table}[!htb]
+\centering\footnotesize
+\caption{Home-advantage models. Upper: selection ($p$ from LRT against the model
+in brackets; F compared by AIC only). Lower: final model C, odds ratios with
+Wald 95\% CIs.}
+\label{tab:home}
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{Win} & \multicolumn{2}{c}{Avoid defeat} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model (compared with) & AIC & $p$ & AIC & $p$ \\
+\midrule
+A: no explanatory variables                 & 65.7 & --    & 56.8 & -- \\
+B: venue (A)                                & 62.0 & 0.017 & 53.3 & 0.019 \\
+\textbf{C: venue + opponent position} (B)   & \textbf{60.4} & 0.059 & \textbf{46.9} & 0.004 \\
+D: C + venue $\times$ position (C)          & 62.1 & 0.591 & 48.5 & 0.532 \\
+E: C + position$^2$ (C)                     & 61.3 & 0.292 & 47.4 & 0.233 \\
+F: venue + opponent group (top/middle/bottom 8) & 63.4 & -- & 50.4 & -- \\
+\midrule
+Final model C & OR (95\% CI) & $p$ & OR (95\% CI) & $p$ \\
+\midrule
+Home vs away                            & 4.89 (1.31--18.21) & 0.018 & 7.47 (1.38--40.34) & 0.020 \\
+Opponent 5 places lower in the table    & 1.56 (0.96--2.51) & 0.070 & 2.26 (1.21--4.24) & 0.011 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results.}
+\textbf{Key finding:} allowing for opponent position, the odds of avoiding defeat
+at home were 7.47 times those away (95\% CI 1.38--40.34), and of winning 4.89 times
+(1.31--18.21). Neither interval includes 1, but both are wide: 46 matches show
+that a home advantage exists, not its exact size. Each 5 places lower the opponent
+finished multiplied the odds of avoiding defeat by 2.26 (1.21--4.24); the effect
+on winning, 1.56 (0.96--2.51), is less certain. Against a 12th-placed side, the
+chance of avoiding defeat is 90\% at home (70--98\%) and 56\% away (33--76\%), and
+of winning 65\% and 28\%; even against the champions, avoiding defeat is 61\% at
+home but 17\% away (Figure~\ref{fig:home}b,c).
+
+\begin{figure}[!htb]
+\centering
+%\includegraphics[width=\linewidth]{figures/home.pdf}
+\caption{(a) Results by venue. Estimated probability of (b) winning and (c)
+avoiding defeat from model C, with 95\% confidence bands; ticks show actual
+outcomes (1 = yes, 0 = no).}
+\label{fig:home}
+\end{figure}
+
+\paragraph{Model fit.}
+Residual plots and the deviance are again uninformative, and grouping cannot help
+(each venue--opponent pair occurs once). No match exceeded the Cook's distance
+guideline $8/(n-2p)=0.20$ (largest 0.10, 0.19); without the most influential match
+the home effect stays significant (OR 6.37, $p=0.010$; 7.24, $p=0.030$). Only two
+standardised residuals exceed 2 (largest 2.15), as chance would give in 46
+matches, and predicted and observed counts agree within each venue and opponent
+group. \emph{Limitations:} small sample; two yes/no outcomes discard information;
+final position partly reflects results against Ashford; one season only.
+
+%% ======================= SECTIONS END ========================================
+
+\clearpage
+\appendix
+\section*{Appendix: R code}
+Shared workspace: \texttt{[insert link here]}. The script below reproduces every
+number, table and figure in the two sections above.
+
+%\lstinputlisting{analysis_code.R}
+
+\end{document}
