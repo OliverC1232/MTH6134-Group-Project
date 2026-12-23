@@ -10,6 +10,7 @@ Scripts need league_players.csv (and ashford_matches.csv for poisson_goals.R) in
 - poisson_injury.R, fig_injury_model.png, fig_injury_diagnostics.png - Q2
 - poisson_minutes.R, fig_minutes_poisson.png, fig_minutes_poisson_diagnostics.png - Q3
 - q1_q3_maiwand.pdf / .tex, poisson_goals.R, playing_time.R and the other figures - earlier work
+- goals_summary.pdf, goals_figures.pdf, playing_time_summary.pdf / .tex - first drafts of q1_q3_maiwand.pdf, kept to show how the work developed. The residual SDs in playing_time_summary (541 to 657) were wrong, the correct values are 522 to 643 (fixed in q1_q3_maiwand.pdf)
 
 ## Q2 - injury risk
 
