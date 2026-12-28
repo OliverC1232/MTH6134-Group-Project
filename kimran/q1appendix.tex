@@ -1,0 +1,84 @@
+\clearpage
+\appendix
+\section*{Appendix: R code}
+
+\lstset{language=R, basicstyle=\ttfamily\footnotesize, breaklines=true,
+        frame=single, columns=fullflexible, keepspaces=true,
+        commentstyle=\color{gray}, showstringspaces=false}
+
+\subsection*{Q1: Venue, opponent strength, goals and results}
+
+\textbf{Data}
+\begin{lstlisting}
+matches <- read.csv("ashford_matches.csv")
+matches$home_away <- factor(matches$home_away, levels = c("Away", "Home"))
+matches$win       <- as.integer(matches$goals_scored >  matches$goals_conceded)
+matches$no_defeat <- as.integer(matches$goals_scored >= matches$goals_conceded)
+\end{lstlisting}
+
+\textbf{Model selection} (Table~\ref{tab:q1}, upper part)
+\begin{lstlisting}
+# Start with the venue x rank interaction, then test venue and rank in turn
+scored_int    <- glm(goals_scored   ~ home_away * opponent_rank, family = poisson,  data = matches)
+conceded_int  <- glm(goals_conceded ~ home_away * opponent_rank, family = poisson,  data = matches)
+win_int       <- glm(win            ~ home_away * opponent_rank, family = binomial, data = matches)
+no_defeat_int <- glm(no_defeat      ~ home_away * opponent_rank, family = binomial, data = matches)
+drop1(scored_int, test = "Chisq");  drop1(conceded_int,  test = "Chisq")
+drop1(win_int,    test = "Chisq");  drop1(no_defeat_int, test = "Chisq")
+
+# Final models: venue and rank, no interaction
+scored    <- glm(goals_scored   ~ home_away + opponent_rank, family = poisson,  data = matches)
+conceded  <- glm(goals_conceded ~ home_away + opponent_rank, family = poisson,  data = matches)
+win       <- glm(win            ~ home_away + opponent_rank, family = binomial, data = matches)
+no_defeat <- glm(no_defeat      ~ home_away + opponent_rank, family = binomial, data = matches)
+drop1(scored, test = "Chisq");  drop1(conceded,  test = "Chisq")
+drop1(win,    test = "Chisq");  drop1(no_defeat, test = "Chisq")
+\end{lstlisting}
+
+\textbf{Final models} (Table~\ref{tab:q1}, lower part)
+\begin{lstlisting}
+# Rate ratios (Poisson) and odds ratios (logistic) with profile 95% CIs
+ratios <- function(fit) round(exp(cbind(estimate = coef(fit), confint(fit))), 3)
+ratios(scored); ratios(conceded); ratios(win); ratios(no_defeat)
+\end{lstlisting}
+
+\textbf{Goodness of fit}
+\begin{lstlisting}
+# Poisson models: residual deviance against the saturated model
+pchisq(deviance(scored),   df.residual(scored),   lower.tail = FALSE)
+pchisq(deviance(conceded), df.residual(conceded), lower.tail = FALSE)
+range(fitted(scored)); range(fitted(conceded))
+
+# Standardised deviance residuals, goals scored
+plot(fitted(scored), rstandard(scored, type = "deviance"),
+     xlab = "Fitted values", ylab = "Standardised deviance residual")
+abline(h = c(-2, 0, 2), lty = 2)
+
+# Cook's distance: guide 4/n (Poisson) and 8/(n - 2p) (logistic)
+n <- nrow(matches); p <- 3
+par(mfrow = c(2, 2))
+for (fit in list(scored, conceded)) {
+  plot(cooks.distance(fit), type = "h", ylab = "Cook's distance"); abline(h = 4 / n, lty = 2)
+}
+for (fit in list(win, no_defeat)) {
+  plot(cooks.distance(fit), type = "h", ylab = "Cook's distance"); abline(h = 8 / (n - 2 * p), lty = 2)
+}
+par(mfrow = c(1, 1))
+
+# Refit without the 8-0 win (match 8)
+ratios(update(scored,    data = matches[-8, ]))
+ratios(update(conceded,  data = matches[-8, ]))
+ratios(update(win,       data = matches[-8, ]))
+ratios(update(no_defeat, data = matches[-8, ]))
+\end{lstlisting}
+
+\textbf{Results}
+\begin{lstlisting}
+# Chance of avoiding defeat against a 12th-placed side, home and away
+new  <- data.frame(home_away = factor(c("Home", "Away"), levels = c("Away", "Home")),
+                   opponent_rank = 12)
+pred <- predict(no_defeat, newdata = new, se.fit = TRUE)
+round(plogis(cbind(estimate = pred$fit,
+                   lower    = pred$fit - 1.96 * pred$se.fit,
+                   upper    = pred$fit + 1.96 * pred$se.fit)), 2)
+\end{lstlisting}
