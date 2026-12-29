@@ -2,7 +2,7 @@
 
 ### Project Group M
 
-### TODO: see the questions and write up sections. Thanks!
+### TODO: [write up for all 3 questions](https://github.com/OliverC1232/MTH6134-Group-Project/blob/main/oliver/0.%20questions_report.pdf)
 
 ### Introduction
 This Github repository contains the code and data files for our project. We analysed data from the fictional Midland Premier League and applied various statistical methods from the MTH6134 module, interpreted results and made inferences based on our models.
