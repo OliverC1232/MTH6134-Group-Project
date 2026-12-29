@@ -2,7 +2,7 @@
 
 ### Project Group M
 
-### TODO: [write up for all 3 questions](https://github.com/OliverC1232/MTH6134-Group-Project/blob/main/oliver/0.%20questions_report.pdf)
+### TODO: [see write up for all 3 questions here](https://github.com/OliverC1232/MTH6134-Group-Project/blob/main/oliver/0.%20questions_report.pdf)
 - shorten question responses to around 3 pages
 - Intro/Executive Summary
 - Conclusion
