@@ -8,6 +8,7 @@
 - Conclusion
 - EDA
 - R Code Appendix
+- Contributions
 
 
 ### Introduction
