@@ -9,6 +9,7 @@
 - EDA
 - R Code Appendix
 - Contributions
+- (Think about adding a couple of charts to the appendix, this is permitted)
 
 
 ### Introduction
