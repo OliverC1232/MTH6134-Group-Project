@@ -1,15 +1,25 @@
 # Maiwand
 
-I did the Poisson models for Q2 (injuries) and Q3 (playing time), write up in q2_q3_poisson.pdf. Before we split the questions by method I also did Q1 goals and a linear model for Q3, those are in q1_q3_maiwand.pdf (the linear model is used as a comparison for Q3).
+My Q1 Poisson models for goals are used in the group report (Q1 section and the R code appendix), and I wrote the executive summary. I also fitted Poisson models for Q2 (injuries) and Q3 (playing time) as checks on the logistic and mixed models, write up in q2_q3_poisson.pdf. The Q3 linear model in q1_q3_maiwand.pdf was done before we split the questions by method.
 
 Scripts need league_players.csv (and ashford_matches.csv for poisson_goals.R) in the working directory.
 
 ## Files
 
-- q2_q3_poisson.pdf / .tex - Q2 and Q3 write up
-- poisson_injury.R, fig_injury_model.png - Q2 (running the script also makes the diagnostic plots)
-- poisson_minutes.R, fig_minutes_poisson.png - Q3 (same)
-- q1_q3_maiwand.pdf, poisson_goals.R, playing_time.R, fig_minutes_boxplots.png, fig_minutes_diagnostics.png - earlier work
+Used in the group report
+- poisson_goals.R - Q1 goals Poisson (Q1 section and appendix), makes fig3_fitted_curves.png
+- exec_summary.tex - executive summary
+
+Poisson checks for Q2 and Q3 (agree with the logistic and mixed model results)
+- poisson_injury.R - Q2, makes fig_injury_model.png
+- poisson_minutes.R - Q3, makes fig_minutes_poisson.png
+- write up: q2_q3_poisson.pdf / .tex
+
+Earlier work
+- playing_time.R - Q3 linear model, makes fig_minutes_boxplots.png and fig_minutes_diagnostics.png
+- write up: q1_q3_maiwand.pdf (Q1 goals and Q3 linear model)
+
+All code last updated 23 Dec.
 
 ## Q2 - injury risk
 
