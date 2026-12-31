@@ -67,5 +67,5 @@ Chamath: Fitted the linear mixed model for minutes played (Q3), including model 
 
 Kevin:
 
-Maiwand:
+Maiwand:Fitted the Poisson GLMs for goals scored and conceded (Q1), including model selection, diagnostics and the refit without the 8-0 win; this code is used in the R appendix. Fitted Poisson models for injury (Q2) and quasi-Poisson models for minutes played (Q3), which supported the logistic and mixed model results. Wrote the executive summary and the R code for all of the above in my folder
 
