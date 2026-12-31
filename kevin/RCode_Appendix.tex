@@ -1,0 +1,762 @@
+% MTH6134 Group Project - R Code Appendix
+%
+% Overleaf instructions:
+% 1. Add \usepackage{listings} to the main document preamble.
+% 2. Put \input{MTH6134_Extracted_Code_Appendix} at the end of the report,
+%    immediately before \end{document}.
+%
+% This file is an appendix fragment, not a standalone LaTeX document.
+% The R code below is reproduced verbatim from the extracted group-code file.
+
+\appendix
+\section{R Code}
+\label{app:r-code}
+
+\begin{lstlisting}[
+  language=R,
+  basicstyle=\ttfamily\scriptsize,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  breakatwhitespace=false,
+  showstringspaces=false,
+  numbers=left,
+  numberstyle=\tiny,
+  numbersep=8pt,
+  frame=single
+]
+# Goals: How do venue and opponent strength affect the goals Ashford score and concede?
+# Poisson GLMs for goals scored and goals conceded
+
+library(MASS)
+set.seed(6134)    # fixes the jitter so the figures are the same every run
+
+matches <- read.csv("ashford_matches.csv")
+matches$home_away <- factor(matches$home_away, levels = c("Away", "Home"))
+str(matches)
+
+
+# 1 Explore
+# for Poisson data the mean and variance should be roughly equal
+aggregate(cbind(goals_scored, goals_conceded) ~ home_away, data = matches, FUN = mean)
+aggregate(cbind(goals_scored, goals_conceded) ~ home_away, data = matches, FUN = var)
+table(matches$goals_scored)
+matches[matches$goals_scored == 8, ]    # the 8-0 win
+
+# Figure 1
+png("fig1_goals_vs_rank.png", width = 1600, height = 700, res = 200)
+par(mfrow = c(1, 2))
+cols <- ifelse(matches$home_away == "Home", "darkblue", "darkorange")
+plot(jitter(matches$opponent_rank, 0.3), jitter(matches$goals_scored, 0.3), col = cols, pch = 16,
+ xlab = "Opponent final rank (1 = strongest)", ylab = "Goals scored", main = "Goals scored")
+legend("topleft", c("Home", "Away"), col = c("darkblue", "darkorange"), pch = 16, bty = "n")
+plot(jitter(matches$opponent_rank, 0.3), jitter(matches$goals_conceded, 0.3), col = cols, pch = 16,
+ xlab = "Opponent final rank (1 = strongest)", ylab = "Goals conceded", main = "Goals conceded")
+dev.off()
+
+
+# 2 Goals scored - model selection
+# Poisson with log link, no offset needed since every match is 90 mins
+GS.int <- glm(goals_scored ~ home_away * opponent_rank, family = poisson, data = matches)
+anova(GS.int, test = "Chisq")    # interaction not significant, drop it
+
+GS.glm <- glm(goals_scored ~ home_away + opponent_rank, family = poisson, data = matches)
+drop1(GS.glm, test = "Chisq")    # keep both main effects
+
+# check if rank needs a quadratic term
+GS.quad <- update(GS.glm, . ~ . + I(opponent_rank^2))
+anova(GS.glm, GS.quad, test = "Chisq")
+AIC(GS.int, GS.glm, GS.quad)    # quadratic lowers AIC slightly, see the check without the 8-0 below
+
+summary(GS.glm)
+
+# 3 Goals scored - fit and diagnostics
+# goodness of fit - residual deviance vs chi-squared on its df
+pchisq(deviance(GS.glm), df.residual(GS.glm), lower.tail = FALSE)
+
+# estimate phi as the Pearson statistic over the residual df
+phi <- sum(residuals(GS.glm, type = "pearson")^2) / df.residual(GS.glm)
+phi
+
+# leverages above 2p/n, Cook's distance above 8/(n-2p)
+n <- nrow(matches)
+p <- length(coef(GS.glm))
+which(hatvalues(GS.glm) > 2 * p / n)
+which(cooks.distance(GS.glm) > 8 / (n - 2 * p))
+win8 <- which(matches$goals_scored == 8)    # the 8-0 is match 8
+cooks.distance(GS.glm)[win8]
+big <- which(abs(rstandard(GS.glm)) > 2)    # matches 7 and 8
+rstandard(GS.glm)[big]
+
+# Figure 2
+png("fig2_diagnostics.png", width = 1600, height = 700, res = 200)
+par(mfrow = c(1, 2))
+plot(fitted(GS.glm), rstandard(GS.glm), xlab = "Fitted values",
+ ylab = "Standardised deviance residuals", main = "Residuals vs fitted")
+abline(h = c(-2, 0, 2), lty = c(2, 1, 2))
+text(fitted(GS.glm)[big], rstandard(GS.glm)[big], labels = big, pos = 2)
+plot(cooks.distance(GS.glm), type = "h", xlab = "Match number",
+ ylab = "Cook's distance", main = "Cook's distance")
+abline(h = 8 / (n - 2 * p), lty = 2)
+dev.off()
+
+# 4 Sensitivity - refit without the 8-0 match to see how much it matters
+GS.no8 <- update(GS.glm, data = matches[-win8, ])
+summary(GS.no8)
+drop1(GS.no8, test = "Chisq")
+# is the curved rank effect only there because of the 8-0?
+GS.quad.no8 <- update(GS.no8, . ~ . + I(opponent_rank^2))
+anova(GS.no8, GS.quad.no8, test = "Chisq")
+AIC(GS.no8, GS.quad.no8)
+
+# 5 Goals scored - results
+# rate ratios with 95% CIs
+exp(cbind(RR = coef(GS.glm), confint(GS.glm)))
+exp(cbind(RR = coef(GS.no8), confint(GS.no8)))
+
+# rate ratio from top of the table to the bottom (23 places)
+exp(23 * c(coef(GS.glm)[3], confint(GS.glm)[3, ]))
+
+# expected goals against rank 1, 12 and 24, away and home
+new.data <- data.frame(home_away = factor(rep(c("Away", "Home"), 3), levels = c("Away", "Home")),
+ opponent_rank = c(1, 1, 12, 12, 24, 24))
+pred <- predict(GS.glm, newdata = new.data, se.fit = TRUE)
+cbind(new.data,
+ expected = exp(pred$fit),
+ lower = exp(pred$fit - 1.96 * pred$se.fit),
+ upper = exp(pred$fit + 1.96 * pred$se.fit))
+
+
+# 6 Goals conceded - same steps
+GC.int <- glm(goals_conceded ~ home_away * opponent_rank, family = poisson, data = matches)
+anova(GC.int, test = "Chisq")
+
+GC.glm <- glm(goals_conceded ~ home_away + opponent_rank, family = poisson, data = matches)
+drop1(GC.glm, test = "Chisq")
+AIC(GC.int, GC.glm)
+summary(GC.glm)    # note Wald p-value for home is 0.056 but LRT gives 0.0496
+
+pchisq(deviance(GC.glm), df.residual(GC.glm), lower.tail = FALSE)
+phi.GC <- sum(residuals(GC.glm, type = "pearson")^2) / df.residual(GC.glm)
+phi.GC # less than 1 so underdispersed, Poisson SEs are conservative
+which(cooks.distance(GC.glm) > 8 / (n - 2 * p))
+
+exp(cbind(RR = coef(GC.glm), confint(GC.glm)))
+exp(23 * c(coef(GC.glm)[3], confint(GC.glm)[3, ]))
+# expected goals conceded away to the champions and at home to the bottom club
+predict(GC.glm, newdata = data.frame(home_away = factor(c("Away", "Home"), levels = c("Away", "Home")),
+ opponent_rank = c(1, 24)), type = "response")
+
+# 7 Figures
+# Figure 3 - Figure 1 with the fitted Poisson curves added
+# expected goals from each model across the rank range, home and away
+rank.grid <- 1:24
+home.grid <- data.frame(home_away = factor("Home", levels = c("Away", "Home")), opponent_rank = rank.grid)
+away.grid <- data.frame(home_away = factor("Away", levels = c("Away", "Home")), opponent_rank = rank.grid)
+
+png("fig3_fitted_curves.png", width = 1600, height = 700, res = 200)
+par(mfrow = c(1, 2))
+plot(jitter(matches$opponent_rank, 0.3), jitter(matches$goals_scored, 0.3), col = cols, pch = 16,
+ xlab = "Opponent final rank (1 = strongest)", ylab = "Goals scored", main = "Goals scored")
+lines(rank.grid, predict(GS.glm, newdata = home.grid, type = "response"), col = "darkblue", lwd = 2)
+lines(rank.grid, predict(GS.glm, newdata = away.grid, type = "response"), col = "darkorange", lwd = 2)
+legend("topleft", c("Home", "Away"), col = c("darkblue", "darkorange"), pch = 16, lwd = 2, bty = "n")
+plot(jitter(matches$opponent_rank, 0.3), jitter(matches$goals_conceded, 0.3), col = cols, pch = 16,
+ xlab = "Opponent final rank (1 = strongest)", ylab = "Goals conceded", main = "Goals conceded")
+lines(rank.grid, predict(GC.glm, newdata = home.grid, type = "response"), col = "darkblue", lwd = 2)
+lines(rank.grid, predict(GC.glm, newdata = away.grid, type = "response"), col = "darkorange", lwd = 2)
+dev.off()
+
+
+# all three figures in one pdf (same seed so the jitter matches the pngs)
+set.seed(6134)
+pdf("goals_figures.pdf", width = 8, height = 3.8)
+par(mfrow = c(1, 2), oma = c(0, 0, 1.5, 0))
+
+# Figure 1
+plot(jitter(matches$opponent_rank, 0.3), jitter(matches$goals_scored, 0.3), col = cols, pch = 16,
+ xlab = "Opponent final rank (1 = strongest)", ylab = "Goals scored", main = "Goals scored")
+legend("topleft", c("Home", "Away"), col = c("darkblue", "darkorange"), pch = 16, bty = "n")
+plot(jitter(matches$opponent_rank, 0.3), jitter(matches$goals_conceded, 0.3), col = cols, pch = 16,
+ xlab = "Opponent final rank (1 = strongest)", ylab = "Goals conceded", main = "Goals conceded")
+mtext("Figure 1: Goals per match against opponent rank", outer = TRUE, font = 2)
+
+# Figure 2
+plot(fitted(GS.glm), rstandard(GS.glm), xlab = "Fitted values",
+ ylab = "Standardised deviance residuals", main = "Residuals vs fitted")
+abline(h = c(-2, 0, 2), lty = c(2, 1, 2))
+text(fitted(GS.glm)[big], rstandard(GS.glm)[big], labels = big, pos = 2)
+plot(cooks.distance(GS.glm), type = "h", xlab = "Match number",
+ ylab = "Cook's distance", main = "Cook's distance")
+abline(h = 8 / (n - 2 * p), lty = 2)
+mtext("Figure 2: Diagnostics for the goals scored model", outer = TRUE, font = 2)
+
+# Figure 3
+plot(jitter(matches$opponent_rank, 0.3), jitter(matches$goals_scored, 0.3), col = cols, pch = 16,
+ xlab = "Opponent final rank (1 = strongest)", ylab = "Goals scored", main = "Goals scored")
+lines(rank.grid, predict(GS.glm, newdata = home.grid, type = "response"), col = "darkblue", lwd = 2)
+lines(rank.grid, predict(GS.glm, newdata = away.grid, type = "response"), col = "darkorange", lwd = 2)
+legend("topleft", c("Home", "Away"), col = c("darkblue", "darkorange"), pch = 16, lwd = 2, bty = "n")
+plot(jitter(matches$opponent_rank, 0.3), jitter(matches$goals_conceded, 0.3), col = cols, pch = 16,
+ xlab = "Opponent final rank (1 = strongest)", ylab = "Goals conceded", main = "Goals conceded")
+lines(rank.grid, predict(GC.glm, newdata = home.grid, type = "response"), col = "darkblue", lwd = 2)
+lines(rank.grid, predict(GC.glm, newdata = away.grid, type = "response"), col = "darkorange", lwd = 2)
+mtext("Figure 3: Fitted Poisson curves, home and away", outer = TRUE, font = 2)
+dev.off()
+
+## =============================================================================
+## MTH6134 Group Project -- R code for the injury and home-advantage sections
+## Reproduces every number, table and figure in these two sections.
+## Needs league_players.csv and ashford_matches.csv in the working directory.
+## Figures are written to the folder figures/ (used by the LaTeX file).
+## =============================================================================
+
+dir.create("figures", showWarnings = FALSE)
+
+fmt_p     <- function(p) ifelse(p < 0.001, "<0.001", sprintf("%.3f", p))
+inv_logit <- function(eta) 1 / (1 + exp(-eta))     # log-odds -> probability
+lrt <- function(small, big) {                       # likelihood ratio test of nested GLMs
+  a <- anova(small, big, test = "Chisq")
+  c(LR = a$Deviance[2], df = a$Df[2], p = a$`Pr(>Chi)`[2])
+}
+
+
+## =============================================================================
+## PART B. Home advantage: Ashford's match results (logistic GLM)
+## =============================================================================
+
+matches <- read.csv("ashford_matches.csv", stringsAsFactors = TRUE)
+matches$home_away <- relevel(matches$home_away, ref = "Away")
+matches$win      <- as.integer(matches$goals_scored >  matches$goals_conceded)
+matches$not_lose <- as.integer(matches$goals_scored >= matches$goals_conceded)
+matches$result   <- factor(ifelse(matches$win == 1, "Win",
+                           ifelse(matches$not_lose == 1, "Draw", "Loss")),
+                           levels = c("Loss", "Draw", "Win"))
+matches$rank_c <- matches$opponent_rank - 12.5           # centre at mid-table
+matches$tier   <- cut(matches$opponent_rank, c(0, 8, 16, 24),
+                      labels = c("Top 8", "Middle 8", "Bottom 8"))
+
+## ---- B1. Exploratory analysis ----
+setdiff(1:24, matches$opponent_rank)                      # Ashford's own position
+tab_res <- table(matches$home_away, matches$result); tab_res
+round(prop.table(tab_res, 1), 3)
+tapply(3 * matches$win + (matches$result == "Draw"), matches$home_away, sum)   # points
+all(sort(matches$opponent_rank[matches$home_away == "Home"]) ==
+    sort(matches$opponent_rank[matches$home_away == "Away"]))   # same opponents home & away
+
+## ---- B2. Model selection (same steps for both outcomes) ----
+fit_models <- function(resp) {
+  f <- function(rhs) glm(as.formula(paste(resp, "~", rhs)), family = binomial, data = matches)
+  list(A = f("1"), B = f("home_away"), R = f("rank_c"), C = f("home_away + rank_c"),
+       D = f("home_away * rank_c"), E = f("home_away + rank_c + I(rank_c^2)"),
+       F = f("home_away + tier"))
+}
+mw <- fit_models("win"); md <- fit_models("not_lose")
+sel_B <- function(ms) data.frame(
+  model = c("A", "B", "C", "D", "E", "F"),
+  AIC = round(sapply(ms[c("A", "B", "C", "D", "E", "F")], AIC), 2),
+  p = fmt_p(c(NA, lrt(ms$A, ms$B)["p"], lrt(ms$B, ms$C)["p"], lrt(ms$C, ms$D)["p"],
+              lrt(ms$C, ms$E)["p"], NA)), row.names = NULL)
+sel_B(mw); sel_B(md)                                       # Table 3, upper panel
+c(win = lrt(mw$R, mw$C)["p"], not_lose = lrt(md$R, md$C)["p"])   # venue given rank
+
+## ---- B3. Final model C: odds ratios (rank per 5 places) ----
+fw <- mw$C; fd <- md$C
+summary(fw); summary(fd)
+or_table <- function(mod) {
+  b <- coef(mod); se <- sqrt(diag(vcov(mod))); k <- c(1, 1, 5)
+  round(data.frame(OR = exp(k * b), lower = exp(k * (b - 1.96 * se)),
+                   upper = exp(k * (b + 1.96 * se)), p = 2 * pnorm(-abs(b / se))), 4)
+}
+or_table(fw); or_table(fd)                                 # Table 3, lower panel
+
+pred_B <- function(mod, venue, rank) {
+  nd <- data.frame(home_away = factor(venue, levels = levels(matches$home_away)),
+                   rank_c = rank - 12.5)
+  pr <- predict(mod, newdata = nd, type = "link", se.fit = TRUE)
+  data.frame(venue = venue, rank = rank, fit = inv_logit(pr$fit),
+             lower = inv_logit(pr$fit - 1.96 * pr$se.fit),
+             upper = inv_logit(pr$fit + 1.96 * pr$se.fit))
+}
+rbind(pred_B(fd, c("Home", "Away"), 12), pred_B(fw, c("Home", "Away"), 12),
+      pred_B(fd, c("Home", "Away"), 1))
+
+## ---- B4. Diagnostics ----
+nB <- nrow(matches); pB <- length(coef(fw))
+cook_thr_B <- 8 / (nB - 2 * pB)
+cd_w <- cooks.distance(fw); cd_d <- cooks.distance(fd)
+c(cook_thr = cook_thr_B, max_win = max(cd_w), max_not_lose = max(cd_d))
+c(win = max(abs(rstandard(fw))), not_lose = max(abs(rstandard(fd))))
+c(win = sum(abs(rstandard(fw)) > 2), not_lose = sum(abs(rstandard(fd)) > 2))
+fw_drop <- update(fw, data = matches[-which.max(cd_w), ])
+fd_drop <- update(fd, data = matches[-which.max(cd_d), ])
+rbind(win = coef(summary(fw_drop))[2, ], not_lose = coef(summary(fd_drop))[2, ])
+exp(c(win = coef(fw_drop)[2], not_lose = coef(fd_drop)[2]))
+oe <- function(y, f) {
+  g <- list(matches$home_away, matches$tier)
+  (tapply(y, g, sum) - tapply(f, g, sum)) / sqrt(tapply(f * (1 - f), g, sum))
+}
+round(oe(matches$win, fitted(fw)), 2); round(oe(matches$not_lose, fitted(fd)), 2)
+
+## ---- B5. Figure 2 ----
+pdf("figures/home.pdf", width = 7.5, height = 1.95, pointsize = 9)
+par(mfrow = c(1, 3), mar = c(3.6, 3.8, 1.4, 0.4), mgp = c(2.3, 0.7, 0))
+cols_res <- c("firebrick", "grey70", "darkgreen")
+barplot(t(prop.table(tab_res, 1)), col = cols_res, ylab = "Proportion of matches",
+        xlim = c(0, 3.3), legend.text = levels(matches$result),
+        args.legend = list(x = "topright", bty = "n"))
+mtext("(a) Observed results", side = 3, adj = 0, line = 0.2)
+cols_ven <- c(Away = "darkorange", Home = "steelblue")
+grid_rank <- seq(1, 24, by = 0.25)
+for (k in 1:2) {
+  mod <- list(fw, fd)[[k]]; y <- list(matches$win, matches$not_lose)[[k]]
+  plot(NA, xlim = c(1, 24), ylim = c(0, 1), xlab = "Opponent's final league position",
+       ylab = c("P(win)", "P(avoid defeat)")[k])
+  for (v in c("Away", "Home")) {
+    pp <- pred_B(mod, v, grid_rank)
+    polygon(c(grid_rank, rev(grid_rank)), c(pp$lower, rev(pp$upper)),
+            col = adjustcolor(cols_ven[v], alpha.f = 0.2), border = NA)
+    lines(grid_rank, pp$fit, col = cols_ven[v], lwd = 2)
+    sel <- matches$home_away == v
+    points(matches$opponent_rank[sel], y[sel] + ifelse(v == "Home", -0.02, 0.02),
+           pch = "|", col = cols_ven[v])
+  }
+  legend("bottomright", legend = c("Home", "Away"), col = cols_ven[c("Home", "Away")],
+         lwd = 2, bty = "n")
+  mtext(c("(b) Model C: win", "(c) Model C: avoid defeat")[k], side = 3, adj = 0, line = 0.2)
+}
+dev.off()
+
+## =============================================================================
+## PART A. Injury risk: training load, age and injury history (logistic GLM)
+## =============================================================================
+
+players <- read.csv("league_players.csv", stringsAsFactors = TRUE)
+players$age_c     <- players$age - 25              # centre age at 25
+players$load_c    <- players$training_load - 3     # centre training load at 3
+players$matches90 <- players$minutes_played / 90   # minutes as full-match equivalents
+players$age_band  <- cut(players$age, c(16, 24, 28, 40), labels = c("17-24", "25-28", "29+"))
+players$load_band <- factor(ifelse(players$training_load <= 2, "1-2", players$training_load),
+                            levels = c("1-2", "3", "4", "5"))
+
+## ---- A1. Exploratory analysis ----
+summary(players)
+c(n = nrow(players), injured = sum(players$injured), rate = mean(players$injured))
+prop_al <- with(players, tapply(injured, list(age_band, load_band), mean))
+n_al    <- with(players, table(age_band, load_band))
+round(prop_al, 3); n_al
+round(with(players, tapply(injured, position, mean)), 3)
+round(with(players, tapply(injured, prev_injuries, mean)), 3)
+round(with(players, tapply(injured, team, mean)), 3)
+cor_mat <- cor(players[, c("age", "minutes_played", "training_load", "prev_injuries", "bmi")])
+round(cor_mat, 2)
+
+## ---- A2. Model selection ----
+m0 <- glm(injured ~ 1, family = binomial, data = players)
+m1 <- glm(injured ~ position + age_c + matches90 + load_c + prev_injuries + bmi,
+          family = binomial, data = players)
+drop1(m1, test = "Chisq")                  # minutes least useful
+m2 <- update(m1, . ~ . - matches90); drop1(m2, test = "Chisq")   # then BMI
+m3 <- update(m2, . ~ . - bmi);       drop1(m3, test = "Chisq")   # then position
+m4 <- update(m3, . ~ . - position);  drop1(m4, test = "Chisq")   # all remaining significant
+
+# Checks on M4: functional form and club
+c_loadF <- update(m4, . ~ . - load_c + factor(training_load))
+c_prevF <- update(m4, . ~ . - prev_injuries + factor(prev_injuries))
+c_age2  <- update(m4, . ~ . + I(age_c^2))
+c_club  <- update(m4, . ~ . + team)
+
+# Interactions
+drop1(update(m4, . ~ .^2), test = "Chisq")     # age_c:load_c stands out
+m5 <- glm(injured ~ age_c * load_c + prev_injuries, family = binomial, data = players)
+
+# Checks on M5
+c5_lp   <- update(m5, . ~ . + load_c:prev_injuries)
+c5_ap   <- update(m5, . ~ . + age_c:prev_injuries)
+c5_old  <- update(m5, . ~ . + position + bmi + matches90)
+c5_club <- update(m5, . ~ . + team)
+
+mods_A <- list(M0 = m0, M1 = m1, M2 = m2, M3 = m3, M4 = m4, M4_loadF = c_loadF,
+               M4_prevF = c_prevF, M4_age2 = c_age2, M4_club = c_club, M5 = m5,
+               M5_loadxprev = c5_lp, M5_agexprev = c5_ap, M5_dropped = c5_old,
+               M5_club = c5_club)
+tests_A <- rbind(c(NA, NA, NA), lrt(m0, m1), lrt(m2, m1), lrt(m3, m2), lrt(m4, m3),
+                 lrt(m4, c_loadF), lrt(m4, c_prevF), lrt(m4, c_age2), lrt(m4, c_club),
+                 lrt(m4, m5), lrt(m5, c5_lp), lrt(m5, c5_ap), lrt(m5, c5_old), lrt(m5, c5_club))
+table_A1 <- data.frame(model = names(mods_A),
+                       deviance = round(sapply(mods_A, deviance), 2),
+                       df = sapply(mods_A, df.residual),
+                       AIC = round(sapply(mods_A, AIC), 2),
+                       LR = round(tests_A[, "LR"], 2), LR_df = tests_A[, "df"],
+                       p = fmt_p(tests_A[, "p"]), row.names = NULL)
+table_A1                                        # Table 1 (selection)
+
+## ---- A3. Final model: estimates, odds ratios, Wald 95% CIs ----
+summary(m5)
+cs <- coef(summary(m5)); ci <- confint.default(m5)
+table_A2 <- data.frame(estimate = round(cs[, 1], 3), se = round(cs[, 2], 3),
+                       OR = round(exp(cs[, 1]), 2), lower = round(exp(ci[, 1]), 2),
+                       upper = round(exp(ci[, 2]), 2), p = fmt_p(cs[, 4]))
+table_A2                                        # Table 2 (final model)
+
+# Effect of +1 training-load level at a given age: beta_load + (age - 25) * beta_interaction
+load_or <- function(age, model = m5) {
+  b <- coef(model); V <- vcov(model)
+  w <- setNames(rep(0, length(b)), names(b))
+  w["load_c"] <- 1; w["age_c:load_c"] <- age - 25
+  est <- sum(w * b); se <- sqrt(drop(t(w) %*% V %*% w))
+  round(c(est = est, se = se, OR = exp(est), lower = exp(est - 1.96 * se),
+          upper = exp(est + 1.96 * se), p = 2 * pnorm(-abs(est / se))), 4)
+}
+t(sapply(c(20, 25, 30, 33), load_or))           # derived rows of Table 2
+25 - coef(m5)["load_c"] / coef(m5)["age_c:load_c"]   # age at which the load effect is zero
+
+# Predicted probabilities with 95% CIs (computed on the log-odds scale)
+pred_A <- function(age, load, prev = 0, model = m5) {
+  nd <- data.frame(age_c = age - 25, load_c = load - 3, prev_injuries = prev)
+  pr <- predict(model, newdata = nd, type = "link", se.fit = TRUE)
+  data.frame(age = age, load = load, prev = prev, fit = inv_logit(pr$fit),
+             lower = inv_logit(pr$fit - 1.96 * pr$se.fit),
+             upper = inv_logit(pr$fit + 1.96 * pr$se.fit))
+}
+rbind(pred_A(20, c(3, 5)), pred_A(30, c(3, 5)))
+
+## ---- A4. Applying the model to Ashford ----
+players$fit <- fitted(m5)
+ash <- players[players$team == "Ashford United", ]
+c(observed = sum(ash$injured), expected = sum(ash$fit))
+ash[order(-ash$fit), c("position", "age", "training_load", "prev_injuries", "injured", "fit")]
+sort(ash$training_load[ash$age >= 29])
+top <- ash[which.max(ash$fit), ]
+rbind(pred_A(top$age, top$training_load, top$prev_injuries),
+      pred_A(top$age, top$training_load + 1, top$prev_injuries))
+
+## ---- A5. Diagnostics on grouped covariate patterns ----
+players$one <- 1
+grp <- aggregate(cbind(injured, one) ~ age + training_load + prev_injuries,
+                 data = players, FUN = sum)
+names(grp)[names(grp) == "one"] <- "n"
+grp$age_c <- grp$age - 25; grp$load_c <- grp$training_load - 3
+m5g <- glm(cbind(injured, n - injured) ~ age_c * load_c + prev_injuries,
+           family = binomial, data = grp)
+max(abs(coef(m5g) - coef(m5)))                  # identical estimates
+G <- nrow(grp); pA <- length(coef(m5g))
+c(patterns = G, median_n = median(grp$n), deviance = deviance(m5g), df = df.residual(m5g),
+  gof_p = 1 - pchisq(deviance(m5g), df.residual(m5g)),
+  phi = sum(residuals(m5g, type = "pearson")^2) / df.residual(m5g))
+rsA <- rstandard(m5g); cdA <- cooks.distance(m5g); hA <- hatvalues(m5g)
+c(n_abs_r_gt2 = sum(abs(rsA) > 2), n_abs_r_gt3 = sum(abs(rsA) > 3),
+  n_cook = sum(cdA > 8 / (G - 2 * pA)), n_lev = sum(hA > 2 * pA / G))
+top2 <- order(cdA, decreasing = TRUE)[1:2]
+cbind(all = coef(m5g), without_top2 = coef(update(m5g, data = grp[-top2, ])))
+obs_cell <- with(players, tapply(injured, list(age_band, load_band), sum))
+exp_cell <- with(players, tapply(fit, list(age_band, load_band), sum))
+var_cell <- with(players, tapply(fit * (1 - fit), list(age_band, load_band), sum))
+round((obs_cell - exp_cell) / sqrt(var_cell), 2)  # standardised observed - expected
+
+## ---- A6. Figure 1 ----
+pdf("figures/injury.pdf", width = 7.5, height = 1.95, pointsize = 9)
+par(mfrow = c(1, 3), mar = c(3.6, 3.8, 1.4, 0.4), mgp = c(2.3, 0.7, 0))
+cols_age <- c("grey55", "steelblue", "firebrick")
+matplot(1:4, t(prop_al), type = "b", pch = 15:17, lty = 1, lwd = 1.5, col = cols_age,
+        xaxt = "n", ylim = c(0, 0.7), xlab = "Training load", ylab = "Proportion injured")
+axis(1, at = 1:4, labels = levels(players$load_band))
+legend("topleft", legend = paste("Age", levels(players$age_band)), col = cols_age,
+       pch = 15:17, lty = 1, bty = "n")
+mtext("(a) Observed", side = 3, adj = 0, line = 0.2)
+
+grid_load <- seq(1, 5, by = 0.1); ages_plot <- c(20, 25, 30, 33)
+cols_pred <- c("grey45", "darkgreen", "steelblue", "firebrick")
+plot(NA, xlim = c(1, 5), ylim = c(0, 0.8), xlab = "Training load",
+     ylab = "Predicted P(injury)")
+for (k in seq_along(ages_plot)) {
+  pp <- pred_A(ages_plot[k], grid_load)
+  polygon(c(grid_load, rev(grid_load)), c(pp$lower, rev(pp$upper)),
+          col = adjustcolor(cols_pred[k], alpha.f = 0.18), border = NA)
+  lines(grid_load, pp$fit, col = cols_pred[k], lwd = 2)
+}
+legend("topleft", legend = paste("Age", ages_plot), col = cols_pred, lwd = 2, bty = "n")
+mtext("(b) Model M5, no previous injuries", side = 3, adj = 0, line = 0.2)
+
+plot(fitted(m5g), rsA, pch = 19, col = adjustcolor("black", 0.45), ylim = c(-3, 3),
+     xlab = "Fitted probability", ylab = "Std. deviance residual")
+abline(h = c(-2, 0, 2), lty = c(2, 1, 2), col = "grey50")
+mtext("(c) Residuals, grouped data", side = 3, adj = 0, line = 0.2)
+dev.off()
+
+
+library(MASS)
+library(nnet)
+
+# Prepare variables
+players$training_load_ord <- ordered(
+ players$training_load,
+ levels = 1:5
+)
+
+players$position <- relevel(
+ factor(players$position),
+ ref = "DEF"
+)
+
+players$minutes_900 <- players$minutes_played / 900
+
+# Proportional-odds model
+q2_ordinal <- polr(
+ training_load_ord ~ position + minutes_900,
+ data = players,
+ Hess = TRUE,
+ method = "logistic"
+)
+
+summary(q2_ordinal)
+
+# Test interaction
+q2_ordinal_interaction <- polr(
+ training_load_ord ~ position * minutes_900,
+ data = players,
+ Hess = TRUE,
+ method = "logistic"
+)
+
+anova(q2_ordinal, q2_ordinal_interaction)
+
+# Odds ratios and confidence intervals
+exp(coef(q2_ordinal))
+exp(confint(q2_ordinal))
+
+# Multinomial model
+q2_multinomial <- multinom(
+  as.factor(training_load) ~ position + minutes_900,
+ data = players,
+ trace = FALSE
+)
+
+summary(q2_multinomial)
+
+# Compare cumulative logits
+q2_probabilities <- predict(
+ q2_multinomial,
+ type = "probs"
+)
+
+q2_cumulative <- t(apply(
+ q2_probabilities,
+ 1,
+ cumsum
+))
+
+q2_cumulative <- q2_cumulative[, -ncol(q2_cumulative)]
+
+q2_logits <- log(
+ q2_cumulative / (1 - q2_cumulative)
+)
+
+# Differences between cumulative logits
+q2_logit_differences <- apply(
+ q2_logits,
+ 2,
+ function(x) x - x[1]
+)
+
+summary(as.vector(q2_logit_differences))
+
+# AIC comparison
+AIC(q2_ordinal, q2_multinomial)
+
+# Q2: Key factors in player injury risk, and the position-training load link
+library(MASS)
+pl <- read.csv("league_players.csv")
+pl$position <- factor(pl$position, levels = c("DEF", "GK", "MID", "FWD"))
+
+inj.final <- glm(injured ~ age * training_load + prev_injuries, family = binomial, data = pl)
+
+inj.pos <- update(inj.final, . ~ . + position)
+inj.posL <- update(inj.final, . ~ . + position * training_load)
+anova(inj.final, inj.pos, inj.posL, test = "Chisq")
+# Is training load associated with position? Log-linear (Poisson) model on the table
+tab <- as.data.frame(table(position = pl$position, load = factor(pl$training_load)))
+ind <- glm(Freq ~ position + load, family = poisson, data = tab)
+c(dev = deviance(ind), df = df.residual(ind), p = pchisq(deviance(ind), df.residual(ind), lower.tail = FALSE))
+sum(fitted(ind) < 5)
+tab$L <- as.numeric(tab$load)
+trend <- glm(Freq ~ position + load + position:L, family = poisson, data = tab)
+anova(ind, trend, test = "Chisq")
+
+# 4 Results
+summary(inj.final)
+exp(cbind(OR = coef(inj.final), confint(inj.final)))["prev_injuries", ]
+b <- coef(inj.final); V <- vcov(inj.final)
+or_at <- function(main, int, at) {           # OR for 1-unit change in `main` at value `at` of the other variable
+ g <- setNames(rep(0, length(b)), names(b)); g[main] <- 1; g[int] <- at
+ est <- sum(g * b); se <- sqrt(drop(t(g) %*% V %*% g))
+  round(exp(c(OR = est, lo = est - 1.96 * se, hi = est + 1.96 * se)), 3)
+}
+t(sapply(c(20, 25, 30, 35), function(a) or_at("training_load", "age:training_load", a)))   # load OR by age
+t(sapply(1:5, function(L) or_at("age", "age:training_load", L)))                        # age OR by load
+nd <- expand.grid(age = c(20, 25, 30, 35), training_load = c(2, 3, 4, 5), prev_injuries = 1)
+nd$p <- round(predict(inj.final, newdata = nd, type = "response"), 3)
+xtabs(p ~ age + training_load, nd)
+
+# 5 Goodness of fit (binary data: deviance test not valid)
+p <- fitted(inj.final); r <- pl$injured - p
+bins <- cut(p, quantile(p, 0:20/20), include.lowest = TRUE)
+pb <- tapply(p, bins, mean); rb <- tapply(r, bins, mean)
+se <- 2 * sqrt(tapply(p * (1 - p), bins, sum)) / tapply(p, bins, length)
+sum(abs(rb) > se)
+plot(pb, rb, pch = 19, ylim = range(c(rb, se, -se)), xlab = "Mean fitted probability", ylab = "Mean residual",
+ main = "Binned residuals"); lines(pb, se, lty = 2); lines(pb, -se, lty = 2); abline(h = 0)
+
+# Clustering by team: does adding team improve the fit?
+anova(inj.final, update(inj.final, . ~ . + factor(team)), test = "Chisq")
+cd <- cooks.distance(inj.final); sort(cd, decreasing = TRUE)[1:3]
+max(hatvalues(inj.final)); 2 * length(b) / nrow(pl)
+
+#load the dataset
+players <- read.csv("league_players.csv")
+
+# Age groups
+players$age_group_report <- cut(
+ players$age,
+ breaks = c(16, 24, 28, 37),
+ labels = c("17-23", "24-27", "28-36"),
+ right = FALSE
+)
+
+# Playing-time groups
+players$playing_time_report <- cut(
+ players$minutes_played,
+ breaks = c(-Inf, 2240, 2850, Inf),
+ labels = c("Low", "Medium", "High"),
+ right = FALSE
+)
+
+# Position categories
+players$position <- factor(
+ players$position,
+ levels = c("DEF", "GK", "MID", "FWD")
+)
+
+# Check group sizes
+table(players$age_group_report)
+table(players$playing_time_report)
+table(players$position)
+
+# Three-way contingency table
+q3_threeway_table <- xtabs(
+ ~ position + age_group_report + playing_time_report,
+ data = players
+)
+
+q3_threeway_data <- as.data.frame(q3_threeway_table)
+
+# Full model
+q3_full_model <- glm(
+ Freq ~ position * age_group_report * playing_time_report,
+ family = poisson,
+ data = q3_threeway_data
+)
+
+summary(q3_full_model)
+
+# Remove three-way interaction
+q3_no_threeway <- update(
+ q3_full_model,
+ . ~ . - position:age_group_report:playing_time_report
+)
+
+anova(q3_no_threeway, q3_full_model, test = "Chisq")
+
+# Remove position x age interaction
+q3_no_position_age <- update(
+ q3_no_threeway,
+ . ~ . - position:age_group_report
+)
+
+anova(q3_no_position_age, q3_no_threeway, test = "Chisq")
+
+# Remove age x playing-time interaction
+q3_final_model <- update(
+ q3_no_position_age,
+ . ~ . - age_group_report:playing_time_report
+)
+
+anova(q3_final_model, q3_no_position_age, test = "Chisq")
+
+# Final model
+summary(q3_final_model)
+
+# Goodness of fit
+q3_deviance <- deviance(q3_final_model)
+q3_df <- df.residual(q3_final_model)
+q3_gof_p <- pchisq(q3_deviance, q3_df, lower.tail = FALSE)
+
+q3_deviance
+q3_df
+q3_gof_p
+
+# AIC
+AIC(q3_final_model)
+
+# Observed and fitted frequencies
+q3_results <- data.frame(
+ Observed = q3_threeway_data$Freq,
+ Fitted = fitted(q3_final_model)
+)
+
+head(q3_results)
+
+library(lme4)
+
+# centre age at 25 so the intercept is for a 25 year old
+players$age_c <- players$age - 25
+
+# LRT for the random effect: mixed model vs the same model without it (1 extra parameter)
+re_test <- function(mixed, plain) {
+ lrt <- as.numeric(2 * (logLik(mixed) - logLik(plain)))
+  round(c(LRT = lrt, p = 1 - pchisq(lrt, 1), AIC_mixed = AIC(mixed), AIC_without = AIC(plain)), 3)
+}
+
+#### Q3 minutes played ####
+
+# lmm with random intercept for club
+# fitted with ML (REML = FALSE) so we can compare models with anova
+q3 <- lmer(minutes_played ~ age_c + position + training_load + (1 | team),
+ data = players, REML = FALSE)
+drop1(q3, test = "Chisq")  # age isn't significant but we keep it since the question is about age
+anova(q3, update(q3, . ~ . + I(age_c^2)))
+anova(q3, update(q3, . ~ . + age_c:position))
+anova(q3, update(q3, . ~ . + prev_injuries + bmi + injured))
+q3_lm <- lm(minutes_played ~ age_c + position + training_load, data = players)
+re_test(q3, q3_lm)
+coef(q3_lm)  # ordinary linear model gives almost the same estimates
+
+# refit with REML for the final estimates
+q3 <- update(q3, REML = TRUE)
+summary(q3)
+confint(q3, parm = "beta_", method = "Wald")
+vc <- as.data.frame(VarCorr(q3))
+vc$vcov[1] / sum(vc$vcov)  # proportion of variance from clubs
+
+# typical minutes by position for a 25 year old on load 3 (average club)
+b3 <- fixef(q3)
+b3[["(Intercept)"]] + 3 * b3[["training_load"]] +
+  c(DEF = 0, FWD = b3[["positionFWD"]], GK = b3[["positionGK"]], MID = b3[["positionMID"]])
+ranef(q3)$team["Ashford United", ]  # ashford's club effect in minutes
+
+# checks
+plot(fitted(q3), residuals(q3), xlab = "Fitted minutes", ylab = "Residual")
+abline(h = 0)
+qqnorm(residuals(q3))
+qqline(residuals(q3))
+# (the QQ-plot of the club effects is in the figures section)
+tapply(residuals(q3), players$position, sd)  # similar spread for each position
+
+# players at the 3960 minute cap
+capped <- players$minutes_played == 3960
+sum(capped)                       # 16 players
+table(players$position[capped])   # 12 of them goalkeepers
+summary(residuals(q3)[capped])    # all positive
+max(fitted(q3))                   # fitted values only reach about 3600
+
+\end{lstlisting}
