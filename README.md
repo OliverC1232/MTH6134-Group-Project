@@ -63,7 +63,7 @@ Oliver:
 
 Kimran:
 
-Chamath:
+Chamath: Fitted the linear mixed model for minutes played (Q3), including model selection, fit checks and interpetation, and wrote that part of the report. Tested mixed models for goals (Q1) and injury (Q2), which showed that opponent and club effects were not needed and supported use of simpler models used in the report. Drafted the conclusion and limitations and wrote R code for the analyses mentioned above.
 
 Kevin:
 
