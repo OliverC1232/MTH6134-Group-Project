@@ -65,7 +65,7 @@ Kimran:
 
 Chamath: Fitted the linear mixed model for minutes played (Q3), including model selection, fit checks and interpetation, and wrote that part of the report. Tested mixed models for goals (Q1) and injury (Q2), which showed that opponent and club effects were not needed and supported use of simpler models used in the report. Drafted the conclusion and limitations and wrote R code for the analyses mentioned above.
 
-Kevin:
+Kevin: Explored the player injury dataset and conducted exploratory data analysis. Fitted logistic regression models to investigate injury risk and used contingency tables to examine relationships between injuries, previous injury history and playing position. Proposed Research Question 3 on playing time and contributed to its investigation through exploratory analysis, multiple linear regression, model comparison, diagnostic testing, sensitivity analysis and contingency table analysis, examining the effects of age and playing position on minutes played. Prepared initial drafts of the write up for Research Questions 2 and 3. Also contributed to consolidating the group’s relevant R code into the project appendix and maintaining the project documentation.
 
 Maiwand:Fitted the Poisson GLMs for goals scored and conceded (Q1), including model selection, diagnostics and the refit without the 8-0 win; this code is used in the R appendix. Fitted Poisson models for injury (Q2) and quasi-Poisson models for minutes played (Q3), which supported the logistic and mixed model results. Wrote the executive summary and the R code for all of the above in my folder
 
